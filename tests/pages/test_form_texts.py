@@ -1,4 +1,4 @@
-"""Stage 2.1 spec section 6.4 (F-1..F-3): no grey captions under headings, form callout, date fields."""
+"""F-1..F-3: no grey captions under headings, form callout, date fields."""
 
 import pytest
 

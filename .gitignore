@@ -15,3 +15,8 @@ wheels/
 .DS_Store
 .pytest_cache/
 .ruff_cache/
+
+# Local planning materials
+materials/
+requirements-frozen.txt
+CLAUDE.md

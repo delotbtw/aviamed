@@ -1,4 +1,4 @@
-"""Stage 2.1 spec section 6.3 (M-1..M-8): side menu, user box, header without role."""
+"""M-1..M-8: side menu, user box, header without role."""
 
 import pytest
 
@@ -11,7 +11,7 @@ from tests.schedule.support import has_element
 
 SCHEDULE, QUEUE, SLOTS = "Расписание и запись", "Очередь и приход", "Слоты врачей"
 REGISTER, CREATE_USER, PASSWORD = "Зарегистрировать спортсмена", "Создать пользователя", "Сменить пароль"
-LABELS = {  # spec 4.2.5, in display order
+LABELS = {  # in display order
     Role.ATHLETE: ["Записаться на приём", "Моя запись", PASSWORD],
     Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, REGISTER, PASSWORD],
     Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, REGISTER, CREATE_USER, PASSWORD],
@@ -115,7 +115,7 @@ async def test_M6_cabinet_start_has_greeting_and_tiles_for_each_link(client, clo
     assert [a.attrs["href"] for a in main.by_class("tile")] == [x.href for x in nav_links(User(role=role))]
 
 
-async def test_M6_coach_sees_a_stub_until_stage_4(client, clock, users_by_role, web_session):
+async def test_M6_coach_sees_a_stub_until_wards_page_exists(client, clock, users_by_role, web_session):
     root = await cabinet(client, users_by_role, web_session, Role.COACH)
 
     home = by_id(root, "coach-home")

@@ -1,66 +1,96 @@
 # АвиаМед
 
-Система допуска спортсменов (медцентр вуза). Модульный монолит: FastAPI + Jinja2 + SQLAlchemy 2.x (async) + PostgreSQL + Redis.
-Документация: [docs/](docs/) (архитектура - `02_arch.md`, роли - `03_matrix.md`, модель данных - `04-data-model.md`).
+Веб-система медицинского центра МАИ для допуска студентов-спортсменов к тренировкам и соревнованиям: запись на приём, осмотры, заключение врача, роли и журнал действий.
 
-Статус: архитектурный скелет. Модели, миграция, RBAC, JWT-вход, чтение справочников и `/health` работают;
-остальная бизнес-логика - заглушки (HTTP 501 и `TODO` в сервисах).
+Пользователи: спортсмены, тренеры, регистратура, врачи и администратор. Система работает только на вымышленных данных; перед пилотом нужно выполнить требования из [docs/08-security.md](docs/08-security.md).
 
-## Запуск локально
+## Что работает
+
+- Вход по email и паролю, смена пароля, выход; ограничение числа попыток входа.
+- Роли и матрица прав ([docs/03-matrix.md](docs/03-matrix.md)).
+- Создание сотрудников администратором, регистрация спортсмена регистратурой, деактивация пользователей.
+- Расписание врачей: слоты, запись (самим спортсменом или регистратурой), отмена, отметка прихода и неявки.
+- Страницы личного кабинета для этих сценариев.
+- Журнал действий и история статусов.
+
+## Что в разработке
+
+Эти разделы пока не реализованы: модели данных и ручки есть, но запросы к ним возвращают `501 Not Implemented`.
+
+- дела на медицинское обследование;
+- результаты осмотров и нагрузочное тестирование;
+- заключения о допуске и их выгрузка в PDF.
+
+## Стек
+
+Python 3.13, FastAPI, SQLAlchemy 2 (async), Alembic, PostgreSQL 17, Redis 7, Jinja2 + HTMX + Alpine.js, nginx, Docker Compose.
+
+## Запуск
+
+Нужны Docker с Compose и `make`. Порт 80 должен быть свободен.
 
 ```bash
-cp .env.example .env            # поменять секреты
-uv sync
-# PostgreSQL и Redis должны быть доступны (например, docker compose up -d postgres redis)
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload
+make up                  # создаст .env, соберёт образы, применит миграции и поднимет сервисы
+make seed CONFIRM=local  # демо-данные: пользователи, слоты, записи
 ```
 
-- http://localhost:8000/health, http://localhost:8000/docs, админка: `/admin` (только роль admin).
+Откройте <http://localhost>. Демо-логины: `demo-admin@example.com`, `demo-registrar@example.com`, `demo-doctor@example.com`, `demo-coach@example.com`, `demo-athlete@example.com`; пароль `Demo12345!`. Демо-данные предназначены только для локального стенда.
 
-## Запуск в Docker
+Без демо-данных первый администратор создаётся так:
 
 ```bash
-cp .env.example .env
-docker compose up --build
-docker compose exec app alembic upgrade head
+ADMIN_PASSWORD='<пароль>' make admin ADMIN_EMAIL=you@example.com
 ```
 
-Nginx слушает порт 80 (TLS - TODO до пилота).
+Остановить: `make down` (данные базы сохраняются). Все команды: `make help`.
 
 ## Тесты и линтер
 
+Нужны [uv](https://docs.astral.sh/uv/) и Docker: тесты идут на настоящем PostgreSQL.
+
 ```bash
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
+make test
+make lint
 ```
+
+Подробнее: [tests/README.md](tests/README.md).
 
 ## Миграции
 
-```bash
-uv run alembic revision --autogenerate -m "message"
-uv run alembic upgrade head
-```
-
-Любое изменение схемы - только через миграцию. Новые модели нужно импортировать в `app/models/__init__.py`.
+Схема базы меняется только через Alembic, `make up` применяет миграции сам. Новые модели импортируются в `app/models/__init__.py`.
 
 ## Структура
 
 ```
 app/
-  main.py            FastAPI, роутеры, /health, SQLAdmin
-  core/              config, db, redis, security (argon2, JWT), rbac (роли и матрица прав), deps, templating
-  models/            SQLAlchemy-модели по docs/04
-  repositories/      BaseRepository (ABC) + наследники; все запросы только здесь
-  services/          сквозная логика (status.py - единая точка смены статусов + status_history)
-  auth users reference schedule cases examinations conclusions audit/
-                     router.py (представление), service.py (бизнес-логика), schemas.py (Pydantic)
-  admin/             SQLAdmin (рабочие таблицы только на чтение)
-  templates/ static/ Jinja2 и статика
-migrations/          Alembic (async env.py, URL из DATABASE_URL)
-nginx/               nginx.conf (rate limit, прокси, статика)
-tests/               pytest
+  main.py          приложение FastAPI и подключение роутеров
+  composition.py   сборка зависимостей
+  core/            настройки, БД, Redis, безопасность, права, ошибки
+  models/          модели SQLAlchemy
+  repositories/    запросы к базе
+  services/        общая логика (смена статусов)
+  auth/ users/ reference/ schedule/ cases/ examinations/ conclusions/ audit/
+                   роутер, сервисы и схемы по разделам
+  web/             страницы кабинета
+  admin/           админка SQLAdmin
+  templates/ static/
+migrations/        миграции Alembic
+nginx/             прокси, статика, ограничение запросов
+tests/             pytest
+docs/              проектная документация
 ```
 
-Слои: router -> service -> repository -> model. Роутер проверяет роль (`require_roles` / `require_action`),
-принадлежность данных проверяет сервис. Матрица прав - данные в `app/core/rbac.py` (`PERMISSIONS`).
+Слои: роутер → сервис → репозиторий. Права проверяются по матрице в `app/core/rbac.py`, принадлежность данных проверяет сервис.
+
+## Документация
+
+- [Общее описание](docs/01-overview.md)
+- [Архитектура](docs/02-arch.md)
+- [Роли и права](docs/03-matrix.md)
+- [Модель данных](docs/04-data-model.md)
+- [Процесс и статусы](docs/05-process-and-states.md)
+- [Программы осмотров](docs/06-exam-programs.md)
+- [API](docs/07-api.md)
+- [Защита данных](docs/08-security.md)
+- [Тестирование](docs/09-testing.md)
+- [Перспектива](docs/10-roadmap.md)

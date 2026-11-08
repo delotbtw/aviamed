@@ -28,7 +28,7 @@ async def test_seed_creates_reference_data_and_one_user_per_role(db_engine, clea
     assert await count(sql, "sports") == len(SPORTS)
     assert await count(sql, "specialties") == len(SPECIALTIES)
     users = {u["email"]: u for u in await sql("SELECT * FROM users")}
-    assert set(DEMO_EMAILS.values()) <= set(users)  # stage 2.1: more users than one per role
+    assert set(DEMO_EMAILS.values()) <= set(users)  # more users than one per role
     assert all(u["is_active"] and u["password_hash"].startswith("$argon2") for u in users.values())
     [doctor] = await sql("SELECT * FROM doctor_profiles WHERE user_id = :i", i=users[DEMO_EMAILS[Role.DOCTOR]]["id"])
     [spec] = await sql("SELECT name FROM specialties WHERE id = :i", i=doctor["specialty_id"])

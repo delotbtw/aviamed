@@ -1,4 +1,4 @@
-"""Review round 1: concurrency, hashing, JWT parsing, error bodies. Not tied to a spec criterion id."""
+"""Concurrency, hashing, JWT parsing, error bodies."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta

@@ -1,6 +1,6 @@
 """Read side of the schedule: free slots, the doctor's slot table, appointment lists, small directories.
 
-No locks and no audit (the lists carry no medical data, spec 9 item 21). Time windows are resolved to UTC here.
+No locks and no audit (the lists carry no medical data). Time windows are resolved to UTC here.
 """
 
 from dataclasses import dataclass

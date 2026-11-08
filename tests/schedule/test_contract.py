@@ -1,4 +1,4 @@
-"""Names the stage 2 implementation must provide (spec sections 3, 7.2, 7.4 and the contract in section 12)."""
+"""Names the schedule implementation must provide."""
 
 import importlib
 from datetime import UTC, datetime

@@ -1,4 +1,4 @@
-"""Spec section 6, block L: GET /schedule/slots (free slots) and GET /schedule/slots/all (management list)."""
+"""GET /schedule/slots (free slots) and GET /schedule/slots/all (management list)."""
 
 import json
 from datetime import timedelta

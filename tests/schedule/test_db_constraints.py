@@ -1,4 +1,4 @@
-"""Spec section 6 J-10, U-2, U-3 and section 11 (tests 11): the database itself rejects what the service must prevent.
+"""J-10, U-2, U-3: the database itself rejects what the service must prevent.
 
 All inserts here bypass the application (and its row locks) on purpose.
 """

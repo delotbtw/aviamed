@@ -1,6 +1,6 @@
-"""Spec section 6, block I and 7.1: `python -m app.cli create-admin`.
+"""`python -m app.cli create-admin`.
 
-Assumed contract (spec: "пароль из интерактивного ввода или переменной окружения"): the password is read from the
+Assumed contract ("пароль из интерактивного ввода или переменной окружения"): the password is read from the
 environment variable ADMIN_PASSWORD when stdin is not a TTY.
 """
 

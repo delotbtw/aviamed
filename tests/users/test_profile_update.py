@@ -1,4 +1,4 @@
-"""Spec section 6, block F: PATCH /users/me (+ GET /users/me regression)."""
+"""PATCH /users/me (+ GET /users/me regression)."""
 
 import pytest
 

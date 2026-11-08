@@ -1,4 +1,4 @@
-"""Demo slots and appointments (stage 2.1, spec 5.3-5.5). Written through repositories and `StatusChanger`.
+"""Demo slots and appointments. Written through repositories and `StatusChanger`.
 
 The services are not used on purpose: they refuse past slots and check roles. The data still follows the same
 rules (slot/appointment transitions with the proper actor, status_history, audit, DB constraints, athlete limits),
@@ -36,7 +36,7 @@ B, A, D, N, C = (
     AppointmentStatus.NO_SHOW,
     AppointmentStatus.CANCELLED,
 )
-# (period, final status, count): above the minimums of the spec 5.4 by a few rows.
+# (period, final status, count): above the minimums by a few rows.
 APPOINTMENT_PLAN = (
     (PAST, D, 10),
     (PAST, N, 5),

@@ -1,4 +1,4 @@
-"""Spec section 6, block G: POST /users/{id}/deactivate."""
+"""POST /users/{id}/deactivate."""
 
 import pytest
 

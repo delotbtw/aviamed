@@ -1,6 +1,6 @@
-"""Spec section 6, block H (H-1..H-8, H-14, H-15): login/logout pages, cookies, session refresh, CSRF.
+"""H-1..H-8, H-14, H-15: login/logout pages, cookies, session refresh, CSRF.
 
-Form contract assumed (spec 5 gives no field names): POST /login form fields `email`, `password`, optional
+Form contract assumed (no field names are given): POST /login form fields `email`, `password`, optional
 `next` (sent both as a hidden field and in the query string, as a browser form would do either way).
 """
 
@@ -107,7 +107,7 @@ async def test_H4_secure_flag_is_off_in_debug_mode(client, doctor, monkeypatch):
 async def test_H5_logout_revokes_refresh_clears_cookies_and_ends_session(client, doctor, sql):
     login = await web_login(client, doctor)
     refresh_raw = set_cookie_headers(login)["refresh_token"].split(";")[0].split("=", 1)[1]
-    # refresh cookie has Path=/auth, so the browser would not send it to /logout: the spec still requires revoking it,
+    # refresh cookie has Path=/auth, so the browser would not send it to /logout: revoking it is still required,
     # hence the client must send it explicitly here.
     client.cookies.set("refresh_token", refresh_raw, path="/logout")
 

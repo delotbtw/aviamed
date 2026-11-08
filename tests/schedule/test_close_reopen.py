@@ -1,4 +1,4 @@
-"""Spec section 6, block P: closing and re-opening slots."""
+"""Closing and re-opening slots."""
 
 from datetime import timedelta
 
@@ -101,7 +101,7 @@ async def test_P4_reopening_a_booked_slot_changes_nothing(
 
     resp = await reopen_slot(client, registrar, slot_id)
 
-    assert resp.status_code in (204, 409)  # the spec fixes only "free -> 204"; the booking must survive either way
+    assert resp.status_code in (204, 409)  # only "free -> 204" is fixed; the booking must survive either way
     assert (await sql("SELECT status FROM slots"))[0]["status"] == "booked"
     assert (await sql("SELECT status FROM appointments"))[0]["status"] == "booked"
 

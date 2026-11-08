@@ -34,9 +34,9 @@ def test_services_do_not_depend_on_http_or_orm_session():
         for module in imported_modules(path)
         if module.split(".")[0] == "fastapi" or module == "sqlalchemy.ext.asyncio"
     }
-    # stubs of later stages still take AsyncSession; the stage-1 services must not
-    stage1 = {o for o in offenders if o.split("/")[0] in {"auth", "users", "audit"}}
-    assert stage1 == set()
+    # stubs of not yet implemented modules still take AsyncSession; auth, users and audit must not
+    offending = {o for o in offenders if o.split("/")[0] in {"auth", "users", "audit"}}
+    assert offending == set()
 
 
 def test_schedule_modules_do_not_depend_on_http_or_the_database_layer():

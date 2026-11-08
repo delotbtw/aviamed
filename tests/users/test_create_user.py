@@ -1,4 +1,4 @@
-"""Spec section 6, block D: POST /users (admin creates staff)."""
+"""POST /users (admin creates staff)."""
 
 import pytest
 

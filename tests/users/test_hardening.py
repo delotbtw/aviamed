@@ -1,4 +1,4 @@
-"""Review round 1: DB-level uniqueness of paper consent numbers and its race."""
+"""DB-level uniqueness of paper consent numbers and its race."""
 
 import asyncio
 

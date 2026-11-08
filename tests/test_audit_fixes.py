@@ -1,4 +1,4 @@
-"""Fixes after the security audit and the review of stage 2.1 (S1, S4, S5, S6, R1, R4, R5)."""
+"""Fixes after the security audit and review (S1, S4, S5, S6, R1, R4, R5)."""
 
 import random
 from datetime import UTC, date, datetime

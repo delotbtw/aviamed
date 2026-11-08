@@ -1,4 +1,4 @@
-"""Spec T-12..T-14 (menu texts: stage 2.1, 4.2.5): menu links by role, CSRF (Origin), HTMX session expiry."""
+"""T-12..T-14 (menu texts): menu links by role, CSRF (Origin), HTMX session expiry."""
 
 import pytest
 

@@ -1,7 +1,7 @@
 """Public entry point of the schedule services.
 
 The services live in their own modules (slots, booking, attendance, queries); the domain errors are part of the
-contract (spec 12.1) and are imported from here.
+contract and are imported from here.
 """
 
 from app.schedule.attendance import AttendanceService

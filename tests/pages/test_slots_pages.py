@@ -1,4 +1,4 @@
-"""Spec stage 2 section 6 (T-9..T-11, Q-1/Q-5) and stage 2.1 section 6.2 (S-1..S-5): /cabinet/slots.
+"""T-9..T-11, Q-1/Q-5 and S-1..S-5: /cabinet/slots.
 
 Slots are managed by admin and registrar; a doctor only reads his own schedule."""
 
@@ -325,7 +325,7 @@ async def test_T10_form_fields_are_text_inputs_with_masks(client, clock, registr
     assert has_element(html, "f-slot_minutes")
 
 
-# --------------------------------------------------------------------------- stage 2.1, section 6.2
+# --------------------------------------------------------------------------- S-1..S-5
 
 
 async def test_S1_doctor_page_is_read_only(client, clock, doctor, doctor2, make_slot, web_session):

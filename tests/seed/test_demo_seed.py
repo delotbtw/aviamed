@@ -1,4 +1,4 @@
-"""Spec 2.1 section 5 / 6.6: extended demo seed (D-1 .. D-7). Written before the implementation (red)."""
+"""Extended demo seed (D-1 .. D-7)."""
 
 import shutil
 import subprocess

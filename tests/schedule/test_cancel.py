@@ -1,4 +1,4 @@
-"""Spec section 6, block N: POST /schedule/appointments/{id}/cancel and re-booking."""
+"""POST /schedule/appointments/{id}/cancel and re-booking."""
 
 from datetime import timedelta
 

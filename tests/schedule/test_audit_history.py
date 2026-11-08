@@ -1,4 +1,4 @@
-"""Spec section 6, block S (+ section 4): audit_log and status_history of the schedule actions."""
+"""audit_log and status_history of the schedule actions."""
 
 import pytest
 
@@ -202,7 +202,7 @@ def test_slot_transition_table_matches_the_spec():
     from app.services.status import SLOT_TRANSITIONS
 
     ath_staff = frozenset({Role.ATHLETE, Role.REGISTRAR, Role.ADMIN})
-    doc_admin = frozenset({Role.REGISTRAR, Role.ADMIN})  # stage 2.1: the doctor no longer manages slots
+    doc_admin = frozenset({Role.REGISTRAR, Role.ADMIN})  # the doctor no longer manages slots
     assert SLOT_TRANSITIONS == {
         (SlotStatus.FREE, SlotStatus.BOOKED): ath_staff,
         (SlotStatus.BOOKED, SlotStatus.FREE): ath_staff,

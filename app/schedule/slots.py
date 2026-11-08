@@ -25,7 +25,7 @@ def _iso(moment: datetime) -> str:
 class SlotService:
     """Admin's and registrar's slot management: create, batch, close, reopen.
 
-    Locks (spec 11): creation takes the doctor's `users` row; close/reopen take the `slots` row.
+    Locks: creation takes the doctor's `users` row; close/reopen take the `slots` row.
     """
 
     def __init__(

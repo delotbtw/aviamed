@@ -1,4 +1,4 @@
-"""Moscow <-> UTC and "calendar day in the configured zone" in one place (spec 7.1).
+"""Moscow <-> UTC and "calendar day in the configured zone" in one place.
 
 The database and services work with aware UTC datetimes; this class translates to and from the local calendar
 (`settings.schedule_timezone`). Pages and JSON filters use it, nobody hardcodes an offset.
@@ -22,7 +22,7 @@ class LocalCalendar:
         """Local wall-clock time -> aware UTC.
 
         Zones with DST are not handled: a non-existent local time is shifted forward and an ambiguous one takes the
-        first occurrence (fold=0). Europe/Moscow has neither (spec 7.1); revisit before switching to such a zone.
+        first occurrence (fold=0). Europe/Moscow has neither; revisit before switching to such a zone.
         """
         return datetime.combine(day, at, tzinfo=self.tz).astimezone(UTC)
 

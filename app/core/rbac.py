@@ -1,4 +1,4 @@
-"""Roles and the permission matrix (docs/03_matrix.md) as data in one place.
+"""Roles and the permission matrix (docs/03-matrix.md) as data in one place.
 
 Ownership checks ("own", "own specialty", "participating cases") are NOT done here:
 they belong to the service layer. The matrix only says which scope a role gets.

@@ -22,7 +22,7 @@ from app.services.status import APPOINTMENT_TRANSITIONS, CASE_TRANSITIONS, Statu
 class AttendanceService:
     """Registrar's marks on the day of the visit: arrival and no-show.
 
-    Lock order (spec 11): slots -> appointments -> medical_cases. The appointment is read without a lock first only to
+    Lock order: slots -> appointments -> medical_cases. The appointment is read without a lock first only to
     learn the immutable `slot_id`.
     """
 

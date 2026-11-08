@@ -1,4 +1,4 @@
-"""Spec section 6, block U: the Alembic migrations on an empty database agree with the models.
+"""The Alembic migrations on an empty database agree with the models.
 
 Runs alembic in a subprocess against a scratch database created next to the test one (name contains `test`).
 Slow (several seconds): `pytest -m "not slow"` skips it.
@@ -71,7 +71,7 @@ async def test_U1_there_is_exactly_one_head(migrated):
     assert len([line for line in result.stdout.splitlines() if "(head)" in line]) == 1
 
 
-async def test_U2_U3_migrated_schema_has_the_stage_2_constraints(migrated):
+async def test_U2_U3_migrated_schema_has_the_schedule_constraints(migrated):
     engine = create_async_engine(migrated)
     try:
         async with engine.connect() as conn:

@@ -1,4 +1,4 @@
-"""Spec section 6, block B: refresh rotation and logout."""
+"""Refresh rotation and logout."""
 
 import jwt
 import pytest

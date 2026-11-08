@@ -1,4 +1,4 @@
-"""Domain errors of the schedule. The `detail` texts are part of the API contract (spec section 3)."""
+"""Domain errors of the schedule. The `detail` texts are part of the API contract."""
 
 from app.core.exceptions import Conflict
 

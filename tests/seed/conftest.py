@@ -1,4 +1,4 @@
-"""Fixtures of the demo seed tests (stage 2.1, spec 5 and 6.6)."""
+"""Fixtures of the demo seed tests."""
 
 import asyncio
 import os
@@ -28,7 +28,7 @@ async def run_seed() -> list:
 
 @pytest_asyncio.fixture
 async def seeded(db_engine, clean_db, sql):
-    """Demo data created once by `seed_demo`; ends with the schedule invariants (spec 6.6 D-3)."""
+    """Demo data created once by `seed_demo`; ends with the schedule invariants (D-3)."""
     logins = await run_seed()
     yield logins
     await assert_schedule_invariants(sql)

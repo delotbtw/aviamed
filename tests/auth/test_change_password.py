@@ -1,4 +1,4 @@
-"""Spec section 6, block C: change password."""
+"""Change password."""
 
 import pytest
 

@@ -1,7 +1,6 @@
 # Tests
 
-Integration tests against a real PostgreSQL and fakeredis. Spec: `docs/stages/stage-1-auth-users.md`, section 6
-(test names carry the criterion id: `test_A1_...`, `test_H7_...`).
+Integration tests against a real PostgreSQL and fakeredis. Test names carry a criterion id (`test_A1_...`, `test_H7_...`).
 
 ## Run
 
@@ -33,10 +32,10 @@ The database name must contain `test` (the schema is dropped and recreated at se
 
 ## Layout
 
-- `auth/` - blocks A, B, C (login/rate limit, refresh/logout, change password)
-- `users/` - blocks D, E, F, G (create user, register athlete, PATCH /users/me, deactivate)
-- `pages/` - block H (pages, cookies, session, CSRF, forms)
-- `test_cli.py` - block I (`python -m app.cli create-admin`, password via `ADMIN_PASSWORD` env)
+- `auth/` - login/rate limit, refresh/logout, change password
+- `users/` - create user, register athlete, PATCH /users/me, deactivate
+- `pages/` - pages, cookies, session, CSRF, forms
+- `test_cli.py` - `python -m app.cli create-admin`, password via `ADMIN_PASSWORD` env
 
 ## Параллельные прогоны
 

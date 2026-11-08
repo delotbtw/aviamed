@@ -1,4 +1,4 @@
-"""GET /schedule/appointments (spec 3.7). The criteria list has no block for it: tests are named V<n>."""
+"""GET /schedule/appointments. Tests are named V<n>."""
 
 from datetime import timedelta
 

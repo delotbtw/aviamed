@@ -9,8 +9,8 @@ from app.core.rbac import Action, Role, roles_for
 from app.models.user import User
 from app.web.nav import nav_links
 
-MATRIX = (Path(__file__).resolve().parents[2] / "docs" / "03_matrix.md").read_text()
-ROWS = {  # link href -> (rbac action, label of the row in docs/03_matrix.md)
+MATRIX = (Path(__file__).resolve().parents[2] / "docs" / "03-matrix.md").read_text()
+ROWS = {  # link href -> (rbac action, label of the row in docs/03-matrix.md)
     "/cabinet/users/new": (Action.USER_CREATE, "Создать пользователя"),
     "/cabinet/athletes/new": (Action.ATHLETE_REGISTER, "Зарегистрировать спортсмена"),
 }

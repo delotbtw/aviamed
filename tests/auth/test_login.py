@@ -1,4 +1,4 @@
-"""Spec section 6, block A: login and rate limit."""
+"""Login and rate limit."""
 
 import pytest
 

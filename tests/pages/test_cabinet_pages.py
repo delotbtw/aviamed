@@ -1,4 +1,4 @@
-"""Spec section 6, block H (H-9..H-13): cabinet, role-based access, forms."""
+"""H-9..H-13: cabinet, role-based access, forms."""
 
 import pytest
 

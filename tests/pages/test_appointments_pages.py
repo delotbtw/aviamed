@@ -1,4 +1,4 @@
-"""Spec section 6, T-7 and T-8: /cabinet/appointments (athlete: "Моя запись", staff: queue) and row actions."""
+"""T-7 and T-8: /cabinet/appointments (athlete: "Моя запись", staff: queue) and row actions."""
 
 import pytest
 

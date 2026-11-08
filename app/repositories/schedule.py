@@ -81,7 +81,7 @@ class AppointmentRepository(BaseRepository[Appointment]):
 
     async def find(self, appointment_id: int, *, athlete_id: int | None = None) -> Appointment | None:
         """Unlocked read. With `athlete_id` the query itself is restricted to that athlete's rows: a foreign
-        appointment is never loaded, so it cannot leak (spec 10)."""
+        appointment is never loaded, so it cannot leak."""
         stmt = select(Appointment).where(Appointment.id == appointment_id)
         if athlete_id is not None:
             stmt = stmt.where(Appointment.athlete_id == athlete_id)
@@ -192,7 +192,7 @@ class ScheduleReadRepository:
         return stmt
 
     async def free_slots(self, c: SlotCriteria, *, limit: int, offset: int) -> list[Any]:
-        """Single read path of the free-slot list (a cache would sit behind this method, spec 8)."""
+        """Single read path of the free-slot list (a cache would sit behind this method)."""
         doctor = aliased(User)
         stmt = (
             select(*self._slot_columns(doctor))

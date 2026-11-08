@@ -1,6 +1,6 @@
-"""Fixtures of the stage 2 tests (registered as a plugin from tests/conftest.py).
+"""Fixtures of the schedule tests (registered as a plugin from tests/conftest.py).
 
-Contract with the implementation (spec section 12): `app.core.clock.get_clock` is the only source of "now" and is
+Contract with the implementation: `app.core.clock.get_clock` is the only source of "now" and is
 replaced here through `app.dependency_overrides`; settings are changed through environment variables + a cleared
 `get_settings` cache, so both `Depends(get_settings)` and direct `get_settings()` calls see them.
 """
@@ -178,7 +178,7 @@ async def force_status(sql):
 
 @pytest_asyncio.fixture
 async def make_case(session_factory, sql):
-    """Medical case of an athlete (stage 3 owns case creation; stage 2 only needs rows to link and to move)."""
+    """Medical case of an athlete (the cases module creates them; schedule tests only need rows to link and to move)."""
 
     async def go(athlete, status: str = "registered", opened_by=None) -> int:
         from app.models.enums import CaseStatus, ProgramCode

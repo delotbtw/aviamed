@@ -1,6 +1,6 @@
-"""Spec section 6, blocks T-1..T-6, Q-1/Q-4/Q-5/Q-6: /cabinet/schedule, the athlete search and booking from a page.
+"""T-1..T-6, Q-1/Q-4/Q-5/Q-6: /cabinet/schedule, the athlete search and booking from a page.
 
-Element ids, field names and messages are fixed in docs/stages/stage-2-schedule.md, section 12.
+Element ids, field names and messages are fixed by the page contract.
 """
 
 from datetime import timedelta

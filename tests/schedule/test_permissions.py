@@ -1,4 +1,4 @@
-"""Spec section 6, block R: the permission matrix (docs/03) on every /schedule endpoint, per role."""
+"""The permission matrix (docs/03-matrix.md) on every /schedule endpoint, per role."""
 
 from pathlib import Path
 
@@ -14,7 +14,7 @@ ALL_ROLES = [ADMIN, REGISTRAR, DOCTOR, ATHLETE, COACH]
 ALLOWED: dict[str, set[Role]] = {
     "free_slots": {ADMIN, REGISTRAR, DOCTOR, ATHLETE},
     "manage_slots": {ADMIN, REGISTRAR, DOCTOR},  # SLOT_VIEW (doctor: own slots only)
-    "create_slot": {ADMIN, REGISTRAR},  # SLOT_CREATE (stage 2.1: the doctor no longer manages slots)
+    "create_slot": {ADMIN, REGISTRAR},  # SLOT_CREATE (the doctor no longer manages slots)
     "create_batch": {ADMIN, REGISTRAR},
     "close_slot": {ADMIN, REGISTRAR},
     "reopen_slot": {ADMIN, REGISTRAR},
@@ -123,7 +123,7 @@ def test_R_appointment_view_action_matches_the_matrix():
 
 
 def test_R_matrix_document_has_the_appointment_view_row():
-    matrix = (Path(__file__).resolve().parents[2] / "docs" / "03_matrix.md").read_text()
+    matrix = (Path(__file__).resolve().parents[2] / "docs" / "03-matrix.md").read_text()
     row = next(line for line in matrix.splitlines() if line.startswith("| Видеть записи"))
     cells = [c.strip() for c in row.strip("|").split("|")][1:]
     admin, registrar, doctor, athlete, coach = (
@@ -150,7 +150,7 @@ def test_R9_slot_view_action_matches_the_matrix():
 
 @pytest.mark.parametrize("method", ["create_slot", "create_batch", "close", "reopen"])
 async def test_R10_slot_service_itself_refuses_a_doctor(method):
-    """The check lives in the service, not only in the router (spec 3.4). Dependencies are never reached."""
+    """The check lives in the service, not only in the router. Dependencies are never reached."""
     from datetime import timedelta
     from unittest.mock import AsyncMock, MagicMock
 

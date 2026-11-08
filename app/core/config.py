@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     login_window_s: int = 900
     login_max_attempts_ip: int = 20
 
-    # Schedule (stage 2): storage is UTC, display and input use `schedule_timezone`.
+    # Schedule: storage is UTC, display and input use `schedule_timezone`.
     schedule_timezone: str = "Europe/Moscow"
     schedule_horizon_days: int = Field(60, ge=1)
     slot_min_minutes: int = Field(10, ge=1)

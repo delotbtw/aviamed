@@ -1,4 +1,4 @@
-"""Spec section 6, block M: POST /schedule/appointments."""
+"""POST /schedule/appointments."""
 
 from datetime import timedelta
 

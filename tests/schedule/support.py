@@ -1,4 +1,4 @@
-"""Plain helpers for the stage 2 tests: time arithmetic (all "now"-relative, Europe/Moscow), API calls, SQL builders.
+"""Plain helpers for the schedule tests: time arithmetic (all "now"-relative, Europe/Moscow), API calls, SQL builders.
 
 The fixed "now" is 2026-11-02 09:00 Europe/Moscow (Monday) = 06:00 UTC. Moscow has no DST, so +3 is constant.
 """
@@ -48,7 +48,7 @@ def assert_utc(value: str, expected: datetime) -> None:
 
 
 class FakeClock:
-    """Injected through the `get_clock` dependency (spec 7.1, contract in section 12)."""
+    """Injected through the `get_clock` dependency."""
 
     def __init__(self, now: datetime) -> None:
         assert now.tzinfo is not None
@@ -120,7 +120,7 @@ def ids(resp) -> list[int]:
     return [item["id"] for item in resp.json()]
 
 
-# --------------------------------------------------------------------------- invariants (spec section 11)
+# --------------------------------------------------------------------------- invariants
 
 _VIOLATIONS: dict[str, str] = {
     "more than one active appointment on a slot": """

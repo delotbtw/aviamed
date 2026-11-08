@@ -36,7 +36,7 @@ from app.models.enums import Sex  # noqa: E402
 from app.models.reference import Specialty, Sport  # noqa: E402
 from app.models.user import AthleteProfile, CoachProfile, DoctorProfile, StaffProfile, User  # noqa: E402
 
-pytest_plugins = ("tests.schedule.fixtures",)  # stage 2: clock, settings, slots/appointments factories, invariants
+pytest_plugins = ("tests.schedule.fixtures",)  # clock, settings, slots/appointments factories, invariants
 
 DEFAULT_PASSWORD = "Passw0rd-Test"
 BASE_URL = "https://test"  # https: auth cookies are Secure (debug=false) and httpx drops them on plain http
@@ -82,7 +82,7 @@ async def db_engine():
     async with engine.begin() as conn:
         await conn.execute(text("DROP SCHEMA public CASCADE"))
         await conn.execute(text("CREATE SCHEMA public"))
-        # Stage 2: ex_slots_no_overlap is an exclusion constraint over (doctor_id =, tstzrange &&) and needs btree_gist.
+        # ex_slots_no_overlap is an exclusion constraint over (doctor_id =, tstzrange &&) and needs btree_gist.
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS btree_gist"))
         await conn.run_sync(Base.metadata.create_all)
     yield engine

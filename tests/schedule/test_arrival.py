@@ -1,4 +1,4 @@
-"""Spec section 6, block O: arrival (POST .../arrive) and no-show (POST .../no-show)."""
+"""Arrival (POST .../arrive) and no-show (POST .../no-show)."""
 
 import asyncio
 
@@ -188,7 +188,7 @@ async def test_O6_concurrent_case_change_during_arrival_never_leaves_a_partial_r
         assert (appointment, case, len(case_history), len(audit_rows)) == ("arrived", "in_progress", 1, 1)
     else:
         assert (appointment, case, len(case_history), len(audit_rows)) == ("booked", "registered", 0, 0)
-        retry = await arrive(client, registrar, appointment_id)  # the client repeats, as the spec says
+        retry = await arrive(client, registrar, appointment_id)  # the client repeats
         assert retry.status_code == 204
 
 

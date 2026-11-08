@@ -19,7 +19,7 @@ from app.services.status import APPOINTMENT_TRANSITIONS, SLOT_TRANSITIONS, Statu
 class BookingService:
     """Booking and cancelling an appointment: appointment + slot + status_history + audit in one transaction.
 
-    Lock order (spec 11): users (athlete) -> slots -> appointments -> medical_cases. Authorization that depends on
+    Lock order: users (athlete) -> slots -> appointments -> medical_cases. Authorization that depends on
     immutable data (role, owner) runs before the locks, state checks run under them.
     """
 

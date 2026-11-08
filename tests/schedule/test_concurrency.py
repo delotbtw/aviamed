@@ -1,4 +1,4 @@
-"""Spec section 11: races on the schedule, real PostgreSQL, one session per request, common timeout.
+"""Races on the schedule, real PostgreSQL, one session per request, common timeout.
 
 Every test ends with assert_schedule_invariants (autouse fixture of this package).
 """
