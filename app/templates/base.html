@@ -1,4 +1,5 @@
 <!doctype html>
+{% from "macros.html" import logo_mark %}
 <html lang="ru">
 <head>
   <meta charset="utf-8">
@@ -7,7 +8,7 @@
   <meta name="description" content="{% block description %}АвиаМед: личный кабинет медицинского центра МАИ для спортсменов, тренеров и сотрудников.{% endblock %}">
   <meta name="htmx-config" content='{"historyCacheSize": 0}'>
   <link rel="preload" href="{{ url_for('static', path='fonts/onest-var.woff2') }}" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{{ url_for('static', path='fonts/source-serif-4-var.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="{{ url_for('static', path='favicon.svg') }}?v={{ asset_version }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', path='css/base.css') }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/tokens.css') }}?v={{ asset_version }}">
   <link rel="stylesheet" href="{{ url_for('static', path='css/main.css') }}?v={{ asset_version }}">
@@ -20,7 +21,7 @@
   {% set show_shell = user is not none and not landing and not home %}
   <header class="masthead">
     <div class="container masthead__bar">
-      <a class="wordmark" href="{{ '/cabinet' if user else '/' }}" aria-label="АвиаМед, {{ 'главная' if user else 'главная страница' }}">АвиаМед</a>
+      <a class="wordmark" href="{{ '/cabinet' if user else '/' }}" aria-label="АвиаМед, {{ 'главная' if user else 'главная страница' }}">{{ logo_mark() }}АвиаМед</a>
       {% block nav %}
         {% if show_shell %}
           <button type="button" id="menu-toggle" class="btn btn--menu" x-ref="menuToggle" aria-controls="side-nav" :aria-expanded="menuOpen" aria-expanded="false" @click="menuOpen = !menuOpen">Меню</button>

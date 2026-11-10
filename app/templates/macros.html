@@ -5,6 +5,10 @@
   {%- if hint %}h-{{ name }}{% endif %}{% if hint and errors.get(name) %} {% endif %}{% if errors.get(name) %}e-{{ name }}{% endif -%}
 {%- endmacro %}
 
+{% macro logo_mark() -%}
+  <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17 5h14v12h16l-8 14h-8v12H17V31H1l8-14h8z"/></svg>
+{%- endmacro %}
+
 {% macro page_head(title) %}
   <header class="page-head">
     <h1>{{ title }}</h1>
