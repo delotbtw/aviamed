@@ -15,9 +15,18 @@
   </header>
 {% endmacro %}
 
+{% macro alert_icon(kind) -%}
+  <svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2">
+    {%- if kind == 'error' %}<path d="M6 1.5h8L18.5 6v8L14 18.5H6L1.5 14V6z"/><path d="m7 7 6 6M13 7l-6 6"/>
+    {%- elif kind == 'success' %}<circle cx="10" cy="10" r="8.5"/><path d="m6 10 3 3 5-6"/>
+    {%- elif kind == 'warning' %}<path d="M10 2 19 18H1z" stroke-linejoin="round"/><path d="M10 8v4.5M10 14v2"/>
+    {%- else %}<circle cx="10" cy="10" r="8.5"/><path d="M10 9v5M10 5.5v2"/>
+    {%- endif %}</svg>
+{%- endmacro %}
+
 {# kind: error | success | info. Errors are announced at once, the rest politely. `id` lets HTMX replace the box in place. #}
 {% macro alert(kind, text, id=none, focus=false) %}
-  <div{% if id %} id="{{ id }}"{% endif %} class="alert alert-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"{% if kind == 'error' or focus %} tabindex="-1"{% endif %}{% if focus %} data-focus{% endif %}>{{ text }}</div>
+  <div{% if id %} id="{{ id }}"{% endif %} class="alert alert-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"{% if kind == 'error' or focus %} tabindex="-1"{% endif %}{% if focus %} data-focus{% endif %}>{{ alert_icon(kind) }}<span>{{ text }}</span></div>
 {% endmacro %}
 
 {% macro form_errors(errors) %}

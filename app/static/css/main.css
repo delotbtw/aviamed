@@ -85,11 +85,16 @@
 .sheet { min-width: 0; overflow-x: auto; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-sheet); }
 .sheet--flush { padding: 0; }
 
-.alert { margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-inline-start-width: var(--space-2xs); border-radius: var(--radius-md); background: var(--color-sheet); font-size: var(--text-sm); font-weight: 500; }
+.alert { display: flex; align-items: flex-start; gap: var(--space-sm); margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-inline-start-width: var(--space-2xs); border-radius: var(--radius-md); background: var(--color-sheet); font-size: var(--text-sm); font-weight: 500; }
 .alert-info { border-color: var(--color-accent-2); background: var(--color-accent-soft); }
 .alert-success { border-color: var(--color-success); background: var(--color-success-soft); }
 .alert-warning { border-color: var(--color-warning); background: var(--color-warning-soft); }
 .alert-error { border-color: var(--color-error); background: var(--color-error-soft); }
+.alert .ic { margin-top: 0.15em; }
+.alert-info .ic { color: var(--color-accent-2); }
+.alert-success .ic { color: var(--color-success); }
+.alert-warning .ic { color: var(--color-warning); }
+.alert-error .ic { color: var(--color-error); }
 
 .form-note { margin-bottom: var(--space-md); color: var(--color-muted); font-size: var(--text-sm); }
 fieldset { min-width: 0; margin-bottom: var(--space-lg); padding: var(--space-md) 0 0; border: 0; border-top: var(--rule-hair) solid var(--color-rule); }
@@ -229,6 +234,7 @@ legend + * { clear: both; }
   .ledger--data td { grid-column: 1; padding: 0; border-top: 0; text-align: left; }
   .ledger--data td[data-label] { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: var(--space-sm); }
   .ledger--data td[data-label]::before { content: attr(data-label); color: var(--color-muted); font-size: var(--text-sm); }
+  .ledger--data td[data-label] > .tag { justify-self: start; }
   .ledger--data .ledger__actions { text-align: left; }
   .ledger--data .row-actions { justify-content: flex-start; }
 }

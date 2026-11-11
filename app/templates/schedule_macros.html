@@ -32,7 +32,7 @@
     <td data-label="Кабинет">{{ slot.cabinet or "нет" }}</td>
     {% if bookable %}
       <td class="ledger__actions">
-        <button type="button" class="btn" data-action="book" hx-post="/cabinet/schedule/book" hx-vals='{{ {"slot_id": slot.id}|tojson }}'
+        <button type="button" class="btn btn--sm" data-action="book" hx-post="/cabinet/schedule/book" hx-vals='{{ {"slot_id": slot.id}|tojson }}'
                 hx-include="#athlete-id, #slot-filters" hx-target="#booking-result" hx-swap="outerHTML" hx-disabled-elt="this"
                 aria-label="Записаться: {{ slot.start_at|local_date }} {{ slot.start_at|local_time }}, {{ slot.doctor_name }}">Записаться</button>
       </td>
@@ -64,12 +64,12 @@
         <td data-label="Врач">{{ a.doctor_name }}{% if not a.doctor_active %} <small class="hint">врач не принимает</small>{% endif %}</td>
         <td data-label="Специальность">{{ a.specialty }}</td>
         <td data-label="Кабинет">{{ a.cabinet or "нет" }}</td>
-        <td data-label="Статус">{{ appointment_labels[a.status] }}</td>
+        <td data-label="Статус"><span class="tag{{ {'booked': ' tag--accent', 'arrived': ' tag--ok', 'done': ' tag--ok', 'no_show': ' tag--no'}.get(a.status, '') }}">{{ appointment_labels[a.status] }}</span></td>
         <td class="ledger__actions">
           {% if row.actions %}
             <div class="row-actions">
               {% for action in row.actions %}
-                <button type="button" class="btn" data-action="{{ action }}" aria-label="{{ labels[action] }}: {{ who }}, {{ when }}"
+                <button type="button" class="btn btn--sm{% if action in ('cancel', 'no-show') %} btn--danger{% endif %}" data-action="{{ action }}" aria-label="{{ labels[action] }}: {{ who }}, {{ when }}"
                         hx-post="/cabinet/appointments/{{ a.id }}/{{ action }}" hx-target="closest tbody" hx-swap="outerHTML" hx-disabled-elt="this"
                         :aria-busy="busy"
                         {% if action in prompts %}hx-trigger="confirmed" @click='if (confirm({{ prompts[action]|tojson }})) $dispatch("confirmed")'{% endif %}>{{ labels[action] }}</button>
@@ -113,13 +113,13 @@
           x-data="{ busy: false }" @htmx:before-request="busy = true" @htmx:after-request="busy = false">
         <td data-label="Время" class="ledger__when">{{ s.start_at|local_time }} до {{ s.end_at|local_time }}</td>
         {% if show_doctor %}<td data-label="Врач">{{ s.doctor_name }}</td>{% endif %}
-        <td data-label="Статус">{{ slot_labels[s.status] }}</td>
+        <td data-label="Статус"><span class="tag{{ {'free': ' tag--ok', 'booked': ' tag--accent'}.get(s.status, '') }}">{{ slot_labels[s.status] }}</span></td>
         <td data-label="Спортсмен">{{ s.appointment.athlete_name if s.appointment else "" }}</td>
         <td class="ledger__actions">
           {% if row.actions %}
             <div class="row-actions">
               {% for action in row.actions %}
-                <button type="button" class="btn" data-action="{{ action }}" aria-label="{{ labels[action] }}: {{ s.start_at|local_date }} {{ s.start_at|local_time }}"
+                <button type="button" class="btn btn--sm" data-action="{{ action }}" aria-label="{{ labels[action] }}: {{ s.start_at|local_date }} {{ s.start_at|local_time }}"
                         hx-post="/cabinet/slots/{{ s.id }}/{{ action }}" hx-target="closest tbody" hx-swap="outerHTML" hx-disabled-elt="this"
                         :aria-busy="busy">{{ labels[action] }}</button>
               {% endfor %}
