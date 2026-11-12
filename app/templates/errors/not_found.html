@@ -1,0 +1,11 @@
+{% set centered = true %}
+{% extends "base.html" %}
+{% from "macros.html" import logo_mark %}
+{% block title %}Страница не найдена, АвиаМед{% endblock %}
+{% block content %}
+  <div class="error-page">
+    <h1>Страница не найдена{{ logo_mark() }}</h1>
+    <p>Такой страницы нет.</p>
+    <a class="btn btn--primary btn--lg" href="{{ '/cabinet' if user else '/' }}">{{ 'Вернуться в кабинет' if user else 'На главную' }}</a>
+  </div>
+{% endblock %}

@@ -1,10 +1,11 @@
+{% set centered = true %}
 {% extends "base.html" %}
-{% from "macros.html" import page_head %}
+{% from "macros.html" import logo_mark %}
 {% block title %}Нет доступа, АвиаМед{% endblock %}
 {% block content %}
-  <div class="workspace workspace--narrow">
-    {{ page_head("Нет доступа") }}
+  <div class="error-page">
+    <h1>Нет доступа{{ logo_mark() }}</h1>
     <p>У вас нет доступа к этой странице.</p>
-    <a class="btn" href="/cabinet">Вернуться в кабинет</a>
+    <a class="btn btn--primary btn--lg" href="{{ '/cabinet' if user else '/' }}">{{ 'Вернуться в кабинет' if user else 'На главную' }}</a>
   </div>
 {% endblock %}

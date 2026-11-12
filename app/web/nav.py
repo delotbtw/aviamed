@@ -10,7 +10,10 @@ class NavLink(NamedTuple):
     href: str
     label: str
     note: str
+    group: str = ""
 
+
+_APPOINTMENT_GROUP, _ACCOUNT_GROUP = "Приём", "Учётные записи"
 
 SCHEDULE_PATH = "/cabinet/schedule"
 APPOINTMENTS_PATH = "/cabinet/appointments"
@@ -28,12 +31,17 @@ _LINKS: tuple[tuple[Action | None, NavLink], ...] = (
     (
         Action.ATHLETE_REGISTER,
         NavLink(
-            "/cabinet/athletes/new", "Зарегистрировать спортсмена", "Аккаунт, личные данные и номер бумажного согласия"
+            "/cabinet/athletes/new",
+            "Зарегистрировать спортсмена",
+            "Аккаунт, личные данные и номер бумажного согласия",
+            _ACCOUNT_GROUP,
         ),
     ),
     (
         Action.USER_CREATE,
-        NavLink("/cabinet/users/new", "Создать пользователя", "Врач, регистратура, тренер или администратор"),
+        NavLink(
+            "/cabinet/users/new", "Создать пользователя", "Врач, регистратура, тренер или администратор", _ACCOUNT_GROUP
+        ),
     ),
 )
 
@@ -57,17 +65,16 @@ _SCHEDULE_LINKS: dict[str, dict[Role, tuple[str, str]]] = {
         Role.DOCTOR: ("Моё расписание", "Ваши слоты и записавшиеся, только просмотр"),
     },
 }
-_PASSWORD_LINK = NavLink("/cabinet/password", "Сменить пароль", "После смены потребуется войти заново")
 
 
 def nav_links(user: User | None) -> list[NavLink]:
-    """Links the user may open; the sign-in action for guests lives in the template."""
+    """Working sections the user may open; sign-in, password and sign-out live in the templates."""
     if user is None:
         return []
     links = [
-        NavLink(href, *labels[user.role])
+        NavLink(href, *labels[user.role], _APPOINTMENT_GROUP)
         for href, labels in _SCHEDULE_LINKS.items()
         if user.role in labels and user.role in roles_for(PAGE_ACTIONS[href])
     ]
     links += [link for action, link in _LINKS if action is None or user.role in roles_for(action)]
-    return [*links, _PASSWORD_LINK]
+    return links

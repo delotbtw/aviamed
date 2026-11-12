@@ -30,12 +30,16 @@ async def test_H9_cabinet_shows_name_and_side_menu_links(client, users_by_role, 
     assert resp.status_code == 200
     root = parse(resp.text)
     main = by_id(root, "main")
-    assert "Иванов" in main.text and "Иван" in main.text
+    assert "Здравствуйте, Иван" in main.text
+    assert "Иванов" in by_id(root, "user-box").text
     menu = [
         a.text for a in [a for a in main.find_all("a") if "tile" in a.attrs.get("class", "")]
     ]  # home: tiles instead of a side menu
     for text in shown:
-        assert any(item.startswith(text) for item in menu)
+        if text == PASSWORD_LINK:  # lives next to "Выйти", not among the tiles
+            assert by_id(root, "user-box").find("a", href="/cabinet/password").text == text
+        else:
+            assert any(item.startswith(text) for item in menu)
     for text in hidden:
         assert not any(item.startswith(text) for item in menu)
         assert text not in resp.text
@@ -248,13 +252,13 @@ async def test_athlete_form_offers_active_coaches_in_a_select(client, registrar,
     assert f'value="{coach.id}"' in resp.text and f'value="{inactive.id}"' not in resp.text
 
 
-async def test_home_has_no_side_menu_and_tiles_without_descriptions(client, registrar, web_session):
+async def test_home_has_no_side_column_and_tiles_without_descriptions(client, registrar, web_session):
     web_session(client, registrar)
 
     resp = await client.get("/cabinet")
 
     root = parse(resp.text)
-    assert by_id(root, "side-nav") is None and by_id(root, "menu-toggle") is None
+    assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]
     tiles = root.by_class("tile")
     assert tiles and all(t.tag == "a" for t in tiles)
     assert "Аккаунт, личные данные" not in "".join(t.text for t in tiles)

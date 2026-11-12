@@ -10,13 +10,13 @@ from tests.pages.dom import by_id, parse
 from tests.schedule.support import has_element
 
 SCHEDULE, QUEUE, SLOTS = "Расписание и запись", "Очередь и приход", "Слоты врачей"
-REGISTER, CREATE_USER, PASSWORD = "Зарегистрировать спортсмена", "Создать пользователя", "Сменить пароль"
+REGISTER, CREATE_USER = "Зарегистрировать спортсмена", "Создать пользователя"
 LABELS = {  # in display order
-    Role.ATHLETE: ["Записаться на приём", "Моя запись", PASSWORD],
-    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, REGISTER, PASSWORD],
-    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, REGISTER, CREATE_USER, PASSWORD],
-    Role.DOCTOR: ["Свободные слоты", "Моё расписание", PASSWORD],
-    Role.COACH: [PASSWORD],
+    Role.ATHLETE: ["Записаться на приём", "Моя запись"],
+    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, REGISTER],
+    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, REGISTER, CREATE_USER],
+    Role.DOCTOR: ["Свободные слоты", "Моё расписание"],
+    Role.COACH: [],
 }
 
 
@@ -75,10 +75,11 @@ async def test_M3_current_section_is_marked_only_on_its_link(client, clock, user
 
 
 @pytest.mark.parametrize("role", list(Role))
-async def test_M3_cabinet_start_has_no_side_menu_and_marks_nothing(client, clock, users_by_role, web_session, role):
+async def test_M3_cabinet_start_has_drawer_only_menu_and_marks_nothing(client, clock, users_by_role, web_session, role):
     root = await cabinet(client, users_by_role, web_session, role)
 
-    assert by_id(root, "side-nav") is None
+    assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]  # phone drawer, no desktop column
+    assert by_id(root, "menu-toggle") is not None
     assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
 
 
@@ -95,7 +96,7 @@ async def test_M5_toggle_button_on_inner_cabinet_pages(client, clock, users_by_r
 
     button = by_id(root, "menu-toggle")
     assert button is not None and button.tag == "button"
-    assert button.attrs["aria-controls"] == "side-nav"
+    assert button.attrs["aria-controls"] == "drawer"
     assert "aria-expanded" in button.attrs or ":aria-expanded" in button.attrs
 
 
@@ -111,7 +112,7 @@ async def test_M6_cabinet_start_has_greeting_and_tiles_for_each_link(client, clo
     root = await cabinet(client, users_by_role, web_session, role)
 
     main = by_id(root, "main")
-    assert "Здравствуйте" in main.text and "Иванов" in main.text and "Иван" in main.text
+    assert "Здравствуйте, Иван" in main.text
     assert [a.attrs["href"] for a in main.by_class("tile")] == [x.href for x in nav_links(User(role=role))]
 
 
@@ -154,6 +155,7 @@ async def test_M7_header_outside_the_user_box_has_only_the_brand_link(client, cl
     outside = [a for a in header.find_all("a") if not a.inside(box)]
 
     assert [a.attrs["href"] for a in outside] == ["/cabinet"] and outside[0].text == "АвиаМед"
+    assert box.find("a", href="/cabinet/password") is not None
 
 
 @pytest.mark.parametrize("path", ["/cabinet", "/cabinet/slots", "/cabinet/schedule", "/cabinet/athletes/new"])
@@ -164,3 +166,28 @@ async def test_M8_no_inline_style_or_script_code(client, clock, admin, web_sessi
 
     assert [n.tag for n in root.walk() if "style" in n.attrs] == []
     assert [n for n in root.find_all("script") if "src" not in n.attrs] == []
+
+
+@pytest.mark.parametrize(("signed_in", "target"), [(False, "/"), (True, "/cabinet")])
+async def test_unknown_page_is_html_for_a_browser(client, athlete, web_session, signed_in, target):
+    if signed_in:
+        web_session(client, athlete)
+
+    resp = await client.get("/no-such-page", headers={"Accept": "text/html"})
+
+    assert resp.status_code == 404 and "text/html" in resp.headers["content-type"]
+    assert by_id(parse(resp.text), "main").find("a", href=target) is not None
+
+
+async def test_unknown_path_stays_json_for_api_clients(client):
+    resp = await client.get("/no-such-page")
+
+    assert resp.status_code == 404 and resp.json() == {"detail": "Not Found"}
+
+
+async def test_athlete_home_without_appointments_offers_booking(client, clock, athlete, web_session):
+    web_session(client, athlete)
+
+    block = by_id(parse((await client.get("/cabinet")).text), "next-visit")
+
+    assert "Записей пока нет" in block.text and block.find("a", href="/cabinet/schedule") is not None

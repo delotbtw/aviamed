@@ -102,7 +102,10 @@
              {% if errors.get(name) %}aria-invalid="true"{% endif %}{% if hint or errors.get(name) %} aria-describedby="{{ describe(name, hint, errors) }}"{% endif %}>
       {# Hidden until Alpine starts: without script there is nothing to toggle. The label stays fixed, aria-pressed carries the state. #}
       <button type="button" class="btn btn--toggle" hidden :hidden="false" aria-controls="f-{{ name }}"
-              aria-label="Показать пароль: {{ label }}" aria-pressed="false" :aria-pressed="shown" @click="shown = !shown">Показать</button>
+              aria-label="Показать пароль: {{ label }}" aria-pressed="false" :aria-pressed="shown" @click="shown = !shown">
+        <svg class="ic-show" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg class="ic-hide" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M3 3l18 18"/></svg>
+      </button>
     </div>
     {% if hint %}<small class="hint" id="h-{{ name }}">{{ hint }}</small>{% endif %}
     {% if errors.get(name) %}<small class="error" id="e-{{ name }}">{{ errors[name] }}</small>{% endif %}

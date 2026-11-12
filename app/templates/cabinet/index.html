@@ -4,12 +4,27 @@
 {% block title %}Кабинет, АвиаМед{% endblock %}
 {% block content %}
   <div class="home">
-    {{ page_head("Здравствуйте, " ~ user.last_name ~ " " ~ user.first_name ~ ((" " ~ user.middle_name) if user.middle_name else "")) }}
-    <nav class="tiles" aria-label="Разделы">
-      {% for link in nav_links(user) %}
-        <a class="tile" href="{{ link.href }}" title="{{ link.note }}">{{ link.label }}</a>
-      {% endfor %}
-    </nav>
+    {{ page_head("Здравствуйте, " ~ user.first_name ~ ((" " ~ user.middle_name) if user.middle_name else "")) }}
+    {% if user.role.value == "athlete" %}
+      <section id="next-visit" class="sheet next-visit" aria-labelledby="next-visit-title">
+        <h2 class="sheet__title" id="next-visit-title">Ближайшая запись</h2>
+        {% if next_appointment %}
+          <p>{{ next_appointment.start_at|local_date }}, {{ next_appointment.start_at|local_time }}. {{ next_appointment.doctor_name }}{% if next_appointment.cabinet %}, кабинет {{ next_appointment.cabinet }}{% endif %}</p>
+          <a class="btn" href="/cabinet/appointments">Моя запись</a>
+        {% else %}
+          <p>Записей пока нет</p>
+          <a class="btn btn--primary" href="/cabinet/schedule">Записаться</a>
+        {% endif %}
+      </section>
+    {% endif %}
+    {% set links = nav_links(user) %}
+    {% if links %}
+      <nav class="tiles" aria-label="Разделы">
+        {% for link in links %}
+          <a class="tile" href="{{ link.href }}" title="{{ link.note }}">{{ link.label }}</a>
+        {% endfor %}
+      </nav>
+    {% endif %}
     {% if user.role.value == "coach" %}
       <section id="coach-home" class="sheet" aria-labelledby="coach-home-title">
         <h2 class="sheet__title" id="coach-home-title">Статус допуска</h2>

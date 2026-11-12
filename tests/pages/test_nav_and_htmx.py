@@ -27,7 +27,7 @@ def matrix_roles(label: str) -> set[Role]:
 def test_nav_links_follow_rbac_and_matrix(role):
     shown = {link.href for link in nav_links(User(role=role))}
 
-    assert "/cabinet/password" in shown
+    assert "/cabinet/password" not in shown  # it sits next to "Выйти"
     for href, (action, label) in ROWS.items():
         assert (href in shown) == (role in roles_for(action)) == (role in matrix_roles(label))
 

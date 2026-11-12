@@ -1,15 +1,18 @@
 """Jinja2/HTMX pages. Thin: parse the form, call an existing service through DI, render the result."""
 
+from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, FastAPI, Form, Query, Request, Response, status
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
+from starlette.exceptions import HTTPException
 
 from app.auth.schemas import ChangePasswordRequest, LoginRequest
-from app.composition import AthleteRegistrationDep, AuthServiceDep, UserServiceDep
-from app.core.deps import ClientIp, SettingsDep, UserAgent, UserRepoDep
+from app.composition import AthleteRegistrationDep, AuthServiceDep, ScheduleQueriesDep, UserServiceDep
+from app.core.deps import CalendarDep, ClientIp, ClockDep, SettingsDep, UserAgent, UserRepoDep
 from app.core.errors import http_status_for
 from app.core.exceptions import AuthenticationFailed, DomainError, RateLimited
 from app.core.rbac import Action, Role, roles_for
@@ -17,6 +20,7 @@ from app.core.templating import templates
 from app.core.web import clear_auth_cookies, safe_next, set_auth_cookies
 from app.models.enums import TrainingStage
 from app.models.user import User
+from app.schedule.schemas import AppointmentsQuery
 from app.users.schemas import AthleteRegister, UserCreate
 from app.web import messages
 from app.web.appointment_pages import router as appointment_router
@@ -29,12 +33,13 @@ from app.web.deps import (
     SpecialtyRepoDep,
     SportRepoDep,
     is_htmx,
+    load_page_user,
     require_page_roles,
 )
 from app.web.forms import echo, form_payload, reload_actor, render
 from app.web.nav import nav_links
 from app.web.schedule_pages import router as schedule_router
-from app.web.schedule_view import APPOINTMENT_LABELS, SLOT_LABELS
+from app.web.schedule_view import APPOINTMENT_LABELS, HISTORY_DAYS, QUEUE_LIMIT, SLOT_LABELS, split_appointments
 from app.web.slot_pages import router as slot_router
 
 router = APIRouter(include_in_schema=False)
@@ -48,6 +53,7 @@ STAFF_ROLES = (Role.DOCTOR, Role.REGISTRAR, Role.COACH, Role.ADMIN)
 
 def register_web_handlers(app: FastAPI) -> None:
     templates.env.globals["nav_links"] = nav_links
+    templates.env.globals["user_role_labels"] = ROLE_LABELS
     templates.env.globals["appointment_labels"] = APPOINTMENT_LABELS
     templates.env.globals["slot_labels"] = SLOT_LABELS
     templates.env.filters.update(local_date=local_date, local_time=local_time, page_date=page_date)
@@ -55,7 +61,17 @@ def register_web_handlers(app: FastAPI) -> None:
     async def _page_response(request: Request, exc: PageResponse) -> Response:
         return exc.response
 
+    async def _http_error(request: Request, exc: HTTPException) -> Response:
+        """A missing page is an HTML page for a browser; API clients keep getting JSON."""
+        path = request.url.path
+        wants_page = "text/html" in request.headers.get("accept", "") and not path.startswith(("/api/", "/admin"))
+        if exc.status_code != status.HTTP_404_NOT_FOUND or not wants_page:
+            return await http_exception_handler(request, exc)
+        context = {"user": await load_page_user(request)}
+        return templates.TemplateResponse(request, "errors/not_found.html", context, status_code=exc.status_code)
+
     app.add_exception_handler(PageResponse, _page_response)  # type: ignore[arg-type]
+    app.add_exception_handler(HTTPException, _http_error)  # type: ignore[arg-type]
 
 
 # --------------------------------------------------------------------------- helpers
@@ -183,15 +199,17 @@ async def auth_session(
 
 
 @router.get("/cabinet")
-async def cabinet(request: Request, user: PageUser):
-    return templates.TemplateResponse(
-        request,
-        "cabinet/index.html",
-        {
-            "user": user,
-            "role_labels": ROLE_LABELS,
-        },
-    )
+async def cabinet(
+    request: Request, user: PageUser, queries: ScheduleQueriesDep, clock: ClockDep, calendar: CalendarDep
+):
+    context: dict[str, Any] = {"user": user, "next_appointment": None}
+    if user.role is Role.ATHLETE:  # read only: the same query the "Моя запись" page runs
+        now = clock.now()
+        since = calendar.day_of(now) - timedelta(days=HISTORY_DAYS)
+        items = await queries.appointments(AppointmentsQuery(date_from=since, limit=QUEUE_LIMIT), user)
+        upcoming, _ = split_appointments(items, now)
+        context["next_appointment"] = min(upcoming, key=lambda item: item.start_at, default=None)
+    return templates.TemplateResponse(request, "cabinet/index.html", context)
 
 
 @router.get("/cabinet/password")

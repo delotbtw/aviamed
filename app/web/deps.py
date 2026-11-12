@@ -7,12 +7,16 @@ from urllib.parse import urlencode
 from fastapi import Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
 
+from app.core.access_tokens import build_access_tokens
+from app.core.config import get_settings
+from app.core.db import get_database
 from app.core.deps import AccessTokensDep, SessionDep, UserRepoDep, get_current_user
 from app.core.exceptions import AuthenticationFailed
 from app.core.rbac import Role
 from app.core.templating import templates
 from app.models.user import User
 from app.repositories.reference import SpecialtyRepository, SportRepository
+from app.repositories.user import UserRepository
 
 ROLE_LABELS = {
     Role.ADMIN: "Администратор",
@@ -54,6 +58,15 @@ async def get_optional_page_user(request: Request, users: UserRepoDep, access_to
 
 
 OptionalPageUser = Annotated[User | None, Depends(get_optional_page_user)]
+
+
+async def load_page_user(request: Request) -> User | None:
+    """The page user for an exception handler, where FastAPI does not resolve dependencies."""
+    if not request.cookies.get("access_token"):
+        return None
+    database = request.app.dependency_overrides.get(get_database, get_database)()
+    async with database.sessions() as session:
+        return await get_optional_page_user(request, UserRepository(session), build_access_tokens(get_settings()))
 
 
 async def get_page_user(request: Request, user: OptionalPageUser) -> User:

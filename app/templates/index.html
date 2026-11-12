@@ -7,7 +7,6 @@
     <div class="container hero__grid">
       <div class="hero__text">
         <h1 id="hero-title">Осмотр и допуск спортсменов МАИ</h1>
-        <p class="lead">Прототип кабинета: пока работают вход и регистрация спортсменов.</p>
         {% if user %}
           <a class="btn btn--primary btn--lg" href="/cabinet">Открыть кабинет</a>
         {% else %}
@@ -16,13 +15,13 @@
       </div>
       <div class="sheet">
         <table class="ledger ledger--steps" role="table">
-          <caption>Путь спортсмена к допуску (шаг 3 и далее пока в разработке)</caption>
+          <caption>Путь спортсмена к допуску</caption>
           <thead role="rowgroup">
             <tr role="row"><th role="columnheader" scope="col" class="num">Шаг</th><th role="columnheader" scope="col">Кто</th><th role="columnheader" scope="col">Что происходит</th></tr>
           </thead>
           <tbody role="rowgroup">
             <tr role="row"><td role="cell" class="num">1</td><th role="rowheader" scope="row">Регистратура</th><td role="cell">Заводит аккаунт при личном визите</td></tr>
-            <tr class="ledger__entry" role="row"><td role="cell" class="num">2</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Вход в систему по email и паролю</td></tr>
+            <tr role="row"><td role="cell" class="num">2</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Вход в систему по email и паролю</td></tr>
             <tr role="row"><td role="cell" class="num">3</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Выбирает свободные слоты на осмотр</td></tr>
             <tr role="row"><td role="cell" class="num">4</td><th role="rowheader" scope="row">Врачи</th><td role="cell">Проводят осмотры и вносят результаты</td></tr>
             <tr role="row"><td role="cell" class="num">5</td><th role="rowheader" scope="row">Врач</th><td role="cell">Врач по спортивной медицине выдаёт заключение, PDF скачивается в кабинете</td></tr>
@@ -49,12 +48,6 @@
           </tbody>
         </table>
       </div>
-    </div>
-  </section>
-
-  <section class="band" aria-labelledby="prototype-title">
-    <div class="container">
-      <h2 id="prototype-title">Это прототип: он работает на условных спортсменах и тестовых данных.</h2>
     </div>
   </section>
 {% endblock %}
