@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head %}
-{% block title %}{{ "Моё расписание" if not can_manage else "Слоты приёма" }}, АвиаМед{% endblock %}
+{% from "macros.html" import page_head, section_title %}
+{% block title %}{{ section_title(user, "/cabinet/slots") }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--wide stack">
-    {{ page_head("Слоты приёма" if can_manage else "Моё расписание") }}
-    {% include "partials/slots_filter.html" %}
+    {{ page_head(section_title(user, "/cabinet/slots")) }}
     <section class="sheet" aria-label="Слоты на день">
+      {% include "partials/slots_filter.html" %}
       <div id="slots-table-region" class="results">
         {% include "partials/slots_table.html" %}
       </div>

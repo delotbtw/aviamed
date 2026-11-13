@@ -10,3 +10,4 @@
     </div>
   {% endif %}
 {% endif %}
+{% if proxy %}<small class="error" id="athlete-error" role="alert" hx-swap-oob="true">{{ athlete_error|default("") }}</small>{% endif %}

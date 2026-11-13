@@ -6,10 +6,12 @@ document.documentElement.classList.add("js");
 //   and so is a 503 with Retry-After (a busy row lock; the fragment says to repeat).
 // - 401 elsewhere and 403 carry HX-Redirect, and anything that is not HTML (JSON from the origin check) is never swapped.
 // - Everything else that fails (5xx, dropped connection) gets a visible alert above the form.
+// It is pinned to the bottom of the screen (main.css), so it is seen wherever the button was pressed.
 var ALERT_CLASS = "alert alert-error js-alert";
+// the same mark as the server's error alerts (macros.html `alert_icon`)
+var ALERT_ICON = '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1.5h8L18.5 6v8L14 18.5H6L1.5 14V6z"/><path d="m7 7 6 6M13 7l-6 6"/></svg><span></span>';
 
-function showAlert(source, text) {
-  var host = (source && source.closest("form, .sheet")) || document.querySelector("main .sheet") || document.body;
+function showAlert(text) {
   var box = document.querySelector(".js-alert");
   if (!box) {
     box = document.createElement("div");
@@ -17,10 +19,16 @@ function showAlert(source, text) {
     box.setAttribute("role", "alert");
     box.tabIndex = -1;
   }
-  box.textContent = text;
-  host.prepend(box);
+  box.innerHTML = ALERT_ICON;
+  box.querySelector("span").textContent = text;
+  document.body.appendChild(box);
   box.focus();
 }
+
+document.addEventListener("htmx:beforeRequest", function () {
+  var box = document.querySelector(".js-alert");
+  if (box) box.remove();
+});
 
 document.addEventListener("htmx:beforeSwap", function (e) {
   var xhr = e.detail.xhr;
@@ -40,11 +48,11 @@ document.addEventListener("htmx:beforeSwap", function (e) {
 document.addEventListener("htmx:responseError", function (e) {
   var status = e.detail.xhr.status;
   if (e.detail.xhr.getResponseHeader("HX-Redirect")) return;
-  showAlert(e.detail.elt, status >= 500 ? "Ошибка сервера. Повторите попытку позже." : "Запрос отклонён. Обновите страницу и повторите.");
+  showAlert(status >= 500 ? "Ошибка сервера. Повторите попытку позже." : "Запрос отклонён. Обновите страницу и повторите.");
 });
 
 document.addEventListener("htmx:sendError", function (e) {
-  showAlert(e.detail.elt, "Нет связи с сервером. Проверьте соединение и повторите.");
+  showAlert("Нет связи с сервером. Проверьте соединение и повторите.");
 });
 
 // After a swap move focus to the first invalid field or the error alert inside what was swapped in,
@@ -91,6 +99,8 @@ document.addEventListener("alpine:init", function () {
         if (!item) return;
         this.id = item.dataset.athleteId;
         this.name = item.dataset.athleteName;
+        var error = document.getElementById("athlete-error");
+        if (error) error.textContent = "";
         this.$refs.results.replaceChildren();
         this.$refs.search.value = "";
         this.$refs.search.focus();

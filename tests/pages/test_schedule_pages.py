@@ -113,7 +113,7 @@ async def test_T2_empty_result_says_so(client, clock, athlete, web_session):
 
     html = (await client.get(URL)).text
 
-    assert "Свободных слотов нет" in element(html, "div", "slots-results")
+    assert "Нет информации о доступных слотах" in element(html, "div", "slots-results")
 
 
 async def test_T2_show_more_loads_the_next_fifty(client, clock, athlete, doctor, make_slot, web_session, sql):
@@ -133,6 +133,8 @@ async def test_T2_show_more_loads_the_next_fifty(client, clock, athlete, doctor,
     assert has_element(first.text, "load-more") and "offset=50" in input_tag_or_button(first.text, "load-more")
     assert more.status_code == 200 and is_fragment(more.text)
     assert more.text.count('<tr id="slot-') == 10 and not has_element(more.text, "load-more")
+    # one heading per day: the next page does not repeat the day the previous one ended with
+    assert first.text.count('class="ledger__day"') == 1 and 'class="ledger__day"' not in more.text
 
 
 def input_tag_or_button(html: str, element_id: str) -> str:

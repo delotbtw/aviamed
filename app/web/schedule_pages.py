@@ -38,12 +38,14 @@ LEADS = {
 
 async def _results(queries: ScheduleQueriesDep, filters: Filters, offset: int) -> dict[str, Any]:
     """One page of free slots; a 51st row only tells that "Показать ещё" is needed and is not shown."""
-    query = FreeSlotsQuery(**filters.query, limit=PAGE_SIZE + 1, offset=offset)
+    back = 1 if offset else 0  # the last row of the previous page tells whether its day heading is already shown
+    query = FreeSlotsQuery(**filters.query, limit=PAGE_SIZE + 1 + back, offset=offset - back)
     found = await queries.free_slots(query)
+    previous, found = (found[0] if back and found else None), found[back:]
     more_url = None
     if len(found) > PAGE_SIZE:
         more_url = f"{SCHEDULE_PATH}?" + urlencode({**filters.values, "offset": offset + PAGE_SIZE})
-    return {"slots": found[:PAGE_SIZE], "more_url": more_url, "offset": offset}
+    return {"slots": found[:PAGE_SIZE], "more_url": more_url, "offset": offset, "previous": previous}
 
 
 async def _options(directory: ScheduleDirectoryDep) -> dict[str, Any]:
@@ -106,7 +108,8 @@ async def book(
     if slot_id is None:
         return _booking_response(request, user, {"error": texts.CHOOSE_SLOT}, 422)
     if user.role in PROXY_ROLES and athlete_id is None:
-        return _booking_response(request, user, {"error": texts.CHOOSE_ATHLETE}, 422)
+        context = {"error": texts.CHOOSE_ATHLETE, "athlete_error": texts.CHOOSE_ATHLETE}
+        return _booking_response(request, user, context, 422)
     actor_id = user.id
     try:
         appointment = await service.book(AppointmentCreate(slot_id=slot_id, athlete_id=athlete_id), user, ip)
@@ -123,4 +126,5 @@ async def book(
 
 
 def _booking_response(request: Request, user: User, context: dict[str, Any], code: int) -> Response:
-    return fragment(request, "partials/booking_result.html", {"user": user, **context}, code)
+    context = {"user": user, "proxy": user.role in PROXY_ROLES, **context}
+    return fragment(request, "partials/booking_result.html", context, code)

@@ -14,5 +14,5 @@
     {% for row in rows %}{{ slot_unit(row, all_doctors) }}{% endfor %}
   </table>
 {% elif not filter_errors %}
-  <p class="empty">На {{ day }} слотов нет. Добавьте их в форме ниже.</p>
+  <p class="empty">На {{ day }} слотов нет.{% if can_manage %} Добавьте их в форме ниже.{% endif %}</p>
 {% endif %}

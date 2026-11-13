@@ -1,8 +1,14 @@
-{% from "schedule_macros.html" import slot_row %}
-{% for slot in slots %}{{ slot_row(slot, bookable, focus=(loop.first and offset > 0)) }}{% endfor %}
+{% from "schedule_macros.html" import slot_row, day_row %}
+{# `previous` is the last slot of the page before: its day already has a heading. #}
+{% for slot in slots %}
+  {% set before = loop.previtem if not loop.first else previous|default(none) %}
+  {% set day = slot.start_at|local_date %}
+  {% if not before or before.start_at|local_date != day %}{{ day_row(day, 5 if bookable else 4) }}{% endif %}
+  {{ slot_row(slot, bookable, focus=(loop.first and offset > 0)) }}
+{% endfor %}
 {% if more_url %}
   <tr id="load-more-row">
-    <td colspan="{{ 6 if bookable else 5 }}">
+    <td colspan="{{ 5 if bookable else 4 }}">
       <button type="button" id="load-more" class="btn btn--sm" hx-get="{{ more_url }}" hx-target="#load-more-row" hx-swap="outerHTML" hx-disabled-elt="this">Показать ещё</button>
     </td>
   </tr>

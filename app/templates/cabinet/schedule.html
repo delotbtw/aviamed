@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head %}
+{% from "macros.html" import page_head, section_title %}
 {% from "schedule_macros.html" import athlete_picker %}
-{% block title %}Свободные слоты, АвиаМед{% endblock %}
+{% block title %}{{ section_title(user, "/cabinet/schedule") }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--wide stack">
-    {{ page_head("Свободные слоты") }}
+    {{ page_head(section_title(user, "/cabinet/schedule")) }}
     {% if staff %}
       <section class="sheet" aria-label="Спортсмен для записи">
         {{ athlete_picker() }}

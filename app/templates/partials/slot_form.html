@@ -4,7 +4,7 @@
   {{ form_errors(errors) }}
   <form id="slot-form" method="post" action="/cabinet/slots/new" hx-post="/cabinet/slots/new" hx-target="#slot-form-region" hx-swap="outerHTML">
     <div class="form-grid">
-      {% if all_doctors %}{{ select("slot_doctor_id", "Врач", doctors, values, errors, required=true, empty="Выберите врача") }}{% endif %}
+      {% if all_doctors %}{{ select("slot_doctor_id", "Врач", doctors, values, errors, required=true, empty="Выберите врача", wide=true) }}{% endif %}
       {{ date_field("slot_date", "Дата", values, errors, required=true) }}
       {{ time_field("start_time", "Начало", values, errors, required=true) }}
       {{ time_field("end_time", "Окончание", values, errors, required=true) }}

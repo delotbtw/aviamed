@@ -15,6 +15,11 @@
   </header>
 {% endmacro %}
 
+{# The page heading repeats the menu item of the viewer's role. #}
+{% macro section_title(user, href) -%}
+  {{ (nav_links(user)|selectattr("href", "equalto", href)|first).label }}
+{%- endmacro %}
+
 {% macro alert_icon(kind) -%}
   <svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2">
     {%- if kind == 'error' %}<path d="M6 1.5h8L18.5 6v8L14 18.5H6L1.5 14V6z"/><path d="m7 7 6 6M13 7l-6 6"/>
@@ -80,15 +85,13 @@
 
 {# A time typed as чч:мм; app.js adds the colon while typing. #}
 {% macro time_field(name, label, values, errors, required=false) %}
-  {% set hint = "Формат: чч:мм" %}
   <div class="field">
     <label for="f-{{ name }}">{{ label }}{% if required %} <span aria-hidden="true">*</span>{% endif %}</label>
     <input id="f-{{ name }}" name="{{ name }}" type="text" inputmode="numeric" autocomplete="off" maxlength="5"
            placeholder="чч:мм" pattern="\d{2}:\d{2}" title="Введите время в формате чч:мм" data-time-mask
            value="{{ values.get(name, '') }}"
            {% if required %}required{% endif %}
-           {% if errors.get(name) %}aria-invalid="true"{% endif %} aria-describedby="{{ describe(name, hint, errors) }}">
-    <small class="hint" id="h-{{ name }}">{{ hint }}</small>
+           {% if errors.get(name) %}aria-invalid="true" aria-describedby="{{ describe(name, none, errors) }}"{% endif %}>
     {% if errors.get(name) %}<small class="error" id="e-{{ name }}">{{ errors[name] }}</small>{% endif %}
   </div>
 {% endmacro %}
@@ -113,8 +116,8 @@
 {% endmacro %}
 
 {# `model` binds the select to an Alpine variable; it is a literal from a template, never user input. #}
-{% macro select(name, label, options, values, errors, required=false, empty="-", model=none, hint=none) %}
-  <div class="field">
+{% macro select(name, label, options, values, errors, required=false, empty="Не выбрано", model=none, hint=none, wide=false) %}
+  <div class="field{{ ' field--wide' if wide }}">
     <label for="f-{{ name }}">{{ label }}{% if required %} <span aria-hidden="true">*</span>{% endif %}</label>
     <select id="f-{{ name }}" name="{{ name }}" {% if required %}required{% endif %}
             {% if model %}x-model="{{ model }}"{% endif %}

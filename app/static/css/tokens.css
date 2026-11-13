@@ -52,7 +52,7 @@
   --shadow-1: 0 1px 2px rgb(20 25 39 / 0.06), 0 1px 3px rgb(20 25 39 / 0.08);
   --shadow-2: 0 2px 4px rgb(20 25 39 / 0.06), 0 6px 16px -4px rgb(20 25 39 / 0.14);
   --dur-micro: 140ms; --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --container-app: 1440px; --masthead-h: 4rem; --aside-w: 16rem; --tile-w: 16rem; --tile-h: 8rem; --home-w: 60rem; --drawer-w: 20rem; --badge-rule: 3px; --scrim-opacity: 0.4; --z-scrim: 10; --z-panel: 20; --z-tooltip: 600;
+  --container-app: 1440px; --masthead-h: 4rem; --aside-w: 16rem; --tile-w: 16rem; --tile-h: 8rem; --home-w: 60rem; --drawer-w: 20rem; --badge-rule: 3px; --scrim-opacity: 0.4; --z-toast: 8; --z-scrim: 10; --z-panel: 20; --z-tooltip: 600;
 }
 @media (max-width: 60rem) { :root { --gutter: 24px; } }
 @media (max-width: 40rem) { :root { --gutter: 16px; --gap-columns: 16px; } }

@@ -42,7 +42,7 @@ async def test_F1_EXTRA_login_and_cabinet_start_have_no_caption(client, clock, a
     assert [c.tag for c in head.children if not isinstance(c, str)] == ["h1"]
 
 
-async def test_F2_athlete_form_has_no_format_hint_and_a_callout_after_the_form(client, registrar, web_session):
+async def test_F2_athlete_form_has_no_format_hint_and_a_callout_before_the_form(client, registrar, web_session):
     web_session(client, registrar)
 
     resp = await client.get(ATHLETES)
@@ -53,7 +53,7 @@ async def test_F2_athlete_form_has_no_format_hint_and_a_callout_after_the_form(c
     assert callout is not None and callout.tag == "aside" and callout.attrs.get("role") == "note"
     assert "парол" in callout.text.lower()
     order = [n for n in root.walk() if n.tag == "form" and n.find("input", name="last_name") or n is callout]
-    assert order[0].tag == "form" and order[-1] is callout  # the callout follows the form in the DOM
+    assert order[0] is callout and order[-1].tag == "form"  # read before the form is filled in, on a phone too
     assert root.by_class("hint") == [] and root.find_all("small", **{"class": "hint"}) == []
     assert not [n for n in root.walk() if "h-" in (n.attrs.get("aria-describedby") or "")]
 

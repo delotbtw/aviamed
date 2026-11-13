@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head %}
+{% from "macros.html" import page_head, section_title %}
 {% from "schedule_macros.html" import athlete_picker, appointments_table %}
-{% block title %}{{ "Очередь записей" if staff else "Моя запись" }}, АвиаМед{% endblock %}
+{% block title %}{{ section_title(user, "/cabinet/appointments") }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--wide stack">
     {% if staff %}
-      {{ page_head("Очередь записей") }}
+      {{ page_head(section_title(user, "/cabinet/appointments")) }}
       <section class="sheet" aria-label="Записи на день">
         {{ athlete_picker(values.get("athlete_id", ""), athlete_name, apply="#queue-filters") }}
         {% include "partials/queue_filters.html" %}
@@ -14,7 +14,7 @@
         </div>
       </section>
     {% else %}
-      {{ page_head("Моя запись") }}
+      {{ page_head(section_title(user, "/cabinet/appointments")) }}
       <section id="upcoming-appointments" class="sheet" aria-labelledby="upcoming-title">
         <h2 id="upcoming-title" class="sheet__title">Предстоящие</h2>
         {% if upcoming %}

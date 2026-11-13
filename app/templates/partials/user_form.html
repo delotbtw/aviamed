@@ -9,8 +9,8 @@
     {{ required_note() }}
     <fieldset>
       <legend>Учётная запись</legend>
+      {{ select("role", "Роль", role_options, role_values, errors, required=true, empty=none, model="role") }}
       <div class="form-grid">
-        {{ select("role", "Роль", role_options, role_values, errors, required=true, empty=none, model="role") }}
         {{ field("email", "Email", values, errors, type="email", required=true, autocomplete="off") }}
         {{ password_field("password", "Начальный пароль", errors, hint="От 10 до 128 символов, буква и цифра") }}
       </div>

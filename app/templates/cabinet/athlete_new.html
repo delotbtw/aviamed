@@ -5,9 +5,6 @@
   <div class="workspace workspace--form">
     {{ page_head("Регистрация спортсмена") }}
     <div class="form-layout">
-      <section class="sheet" aria-label="Форма регистрации спортсмена">
-        {% include "partials/athlete_form.html" %}
-      </section>
       <aside id="form-callout" class="callout" role="note" aria-labelledby="form-callout-title">
         <h2 id="form-callout-title" class="callout__title">Перед регистрацией</h2>
         <ul class="callout__list">
@@ -17,6 +14,9 @@
           <li>Нужны номер и дата подписания бумажного согласия.</li>
         </ul>
       </aside>
+      <section class="sheet" aria-label="Форма регистрации спортсмена">
+        {% include "partials/athlete_form.html" %}
+      </section>
     </div>
   </div>
 {% endblock %}
