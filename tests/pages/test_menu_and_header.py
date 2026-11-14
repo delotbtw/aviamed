@@ -7,7 +7,7 @@ from app.models.user import User
 from app.web.deps import ROLE_LABELS
 from app.web.nav import nav_links
 from tests.pages.dom import by_id, parse
-from tests.schedule.support import has_element
+from tests.schedule.support import at, has_element
 
 SCHEDULE, QUEUE, SLOTS = "Расписание и запись", "Очередь и приход", "Слоты врачей"
 REGISTER, CREATE_USER = "Зарегистрировать спортсмена", "Создать пользователя"
@@ -191,3 +191,18 @@ async def test_athlete_home_without_appointments_offers_booking(client, clock, a
     block = by_id(parse((await client.get("/cabinet")).text), "next-visit")
 
     assert "Записей пока нет" in block.text and block.find("a", href="/cabinet/schedule") is not None
+
+
+async def test_athlete_home_shows_the_nearest_own_active_appointment(
+    client, clock, athlete, athlete2, doctor, make_slot, make_booking, force_status, web_session
+):
+    cancelled = await make_booking(await make_slot(doctor, at(9)), athlete)
+    await force_status(cancelled, "cancelled")
+    await make_booking(await make_slot(doctor, at(10)), athlete2)
+    await make_booking(await make_slot(doctor, at(11)), athlete)
+    web_session(client, athlete)
+
+    block = by_id(parse((await client.get("/cabinet")).text), "next-visit")
+
+    assert "03.11.2026, 11:00" in block.text and block.find("a", href="/cabinet/appointments") is not None
+    assert "09:00" not in block.text and "10:00" not in block.text

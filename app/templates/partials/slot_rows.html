@@ -1,9 +1,9 @@
 {% from "schedule_macros.html" import slot_row, day_row %}
-{# `previous` is the last slot of the page before: its day already has a heading. #}
+{# `shown_day` is the day of the last row of the page before: it already has a heading. #}
 {% for slot in slots %}
-  {% set before = loop.previtem if not loop.first else previous|default(none) %}
   {% set day = slot.start_at|local_date %}
-  {% if not before or before.start_at|local_date != day %}{{ day_row(day, 5 if bookable else 4) }}{% endif %}
+  {% set before = loop.previtem.start_at|local_date if not loop.first else shown_day|default(none) %}
+  {% if before != day %}{{ day_row(day, 5 if bookable else 4) }}{% endif %}
   {{ slot_row(slot, bookable, focus=(loop.first and offset > 0)) }}
 {% endfor %}
 {% if more_url %}

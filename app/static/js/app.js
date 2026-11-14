@@ -25,6 +25,21 @@ function showAlert(text) {
   box.focus();
 }
 
+// Close button of a pinned notice. The box is emptied, not removed: the next booking swaps its answer into the same id.
+document.addEventListener("click", function (e) {
+  var button = e.target.closest("[data-dismiss]");
+  if (!button) return;
+  var box = button.closest(".alert");
+  var empty = document.createElement("div");
+  empty.id = box.id;
+  box.replaceWith(empty);
+  var results = document.getElementById("slots-results");
+  if (results) {
+    results.tabIndex = -1;
+    results.focus({ preventScroll: true });
+  }
+});
+
 document.addEventListener("htmx:beforeRequest", function () {
   var box = document.querySelector(".js-alert");
   if (box) box.remove();

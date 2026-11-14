@@ -9,6 +9,7 @@ import pytest
 
 from app.core.rbac import Role
 from tests.helpers import location
+from tests.pages.dom import by_id, parse
 from tests.schedule.support import (
     HX,
     NOW,
@@ -127,7 +128,7 @@ async def test_T2_show_more_loads_the_next_fifty(client, clock, athlete, doctor,
     web_session(client, athlete)
 
     first = await client.get(URL)
-    more = await client.get(URL, params={"offset": 50}, headers=HX)
+    more = await client.get(more_url(first.text), headers=HX)
 
     assert first.text.count('<tr id="slot-') == 50
     assert has_element(first.text, "load-more") and "offset=50" in input_tag_or_button(first.text, "load-more")
@@ -139,6 +140,35 @@ async def test_T2_show_more_loads_the_next_fifty(client, clock, athlete, doctor,
 
 def input_tag_or_button(html: str, element_id: str) -> str:
     return element(html, "button", element_id)
+
+
+def more_url(html: str) -> str:
+    return by_id(parse(html), "load-more").attrs["hx-get"]
+
+
+async def test_T2_show_more_heads_the_new_day_after_a_slot_was_booked(
+    client, clock, athlete, doctor, make_slot, web_session
+):
+    first_day = [await make_slot(doctor, at(8) + timedelta(minutes=10 * i), minutes=10) for i in range(50)]
+    for i in range(3):
+        await make_slot(doctor, at(8, days=2) + timedelta(minutes=10 * i), minutes=10)
+    web_session(client, athlete)
+    first = await client.get(URL)
+
+    await client.post("/cabinet/schedule/book", data={"slot_id": first_day[0]}, headers=HX)
+    more = await client.get(more_url(first.text), headers=HX)
+
+    assert more.status_code == 200 and more.text.count('<tr id="slot-') == 2
+    assert more.text.count('class="ledger__day"') == 1 and "04.11.2026" in more.text
+
+
+async def test_T2_broken_shown_day_is_ignored(client, clock, athlete, doctor, make_slot, web_session):
+    await make_slot(doctor, at(10))
+    web_session(client, athlete)
+
+    resp = await client.get(URL, params={"shown_day": "<b>x"}, headers=HX)
+
+    assert resp.status_code == 200 and 'class="ledger__day"' in resp.text and "<b>x" not in resp.text
 
 
 @pytest.mark.parametrize("bad", ["3.11.2026", "31.02.2026", "03/11/2026", "завтра", "2026.11.03"])

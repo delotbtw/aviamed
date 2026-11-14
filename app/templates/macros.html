@@ -30,8 +30,8 @@
 {%- endmacro %}
 
 {# kind: error | success | info. Errors are announced at once, the rest politely. `id` lets HTMX replace the box in place. #}
-{% macro alert(kind, text, id=none, focus=false) %}
-  <div{% if id %} id="{{ id }}"{% endif %} class="alert alert-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"{% if kind == 'error' or focus %} tabindex="-1"{% endif %}{% if focus %} data-focus{% endif %}>{{ alert_icon(kind) }}<span>{{ text }}</span></div>
+{% macro alert(kind, text, id=none, focus=false, closable=false) %}
+  <div{% if id %} id="{{ id }}"{% endif %} class="alert alert-{{ kind }}" role="{{ 'alert' if kind == 'error' else 'status' }}"{% if kind == 'error' or focus %} tabindex="-1"{% endif %}{% if focus %} data-focus{% endif %}>{{ alert_icon(kind) }}<span>{{ text }}</span>{% if closable %}<button type="button" class="alert__close" data-dismiss aria-label="Закрыть">&times;</button>{% endif %}</div>
 {% endmacro %}
 
 {% macro form_errors(errors) %}

@@ -15,10 +15,11 @@ from app.models.user import User
 from app.schedule.queries import ATHLETE_SEARCH_MIN_CHARS
 from app.schedule.schemas import AppointmentCreate, FreeSlotsQuery
 from app.web import schedule_messages as texts
+from app.web.dates import local_date, page_date
 from app.web.deps import is_htmx, require_page_roles
 from app.web.forms import doctor_choices, form_payload, fragment, reject_filters, reload_actor, render
 from app.web.nav import PAGE_ACTIONS, SCHEDULE_PATH
-from app.web.schedule_view import PAGE_SIZE, Filters, free_slot_filters, parse_id, parse_offset
+from app.web.schedule_view import PAGE_SIZE, Filters, free_slot_filters, parse_id, parse_offset, read_day
 
 router = APIRouter(include_in_schema=False)
 
@@ -36,16 +37,20 @@ LEADS = {
 }
 
 
-async def _results(queries: ScheduleQueriesDep, filters: Filters, offset: int) -> dict[str, Any]:
-    """One page of free slots; a 51st row only tells that "Показать ещё" is needed and is not shown."""
-    back = 1 if offset else 0  # the last row of the previous page tells whether its day heading is already shown
-    query = FreeSlotsQuery(**filters.query, limit=PAGE_SIZE + 1 + back, offset=offset - back)
-    found = await queries.free_slots(query)
-    previous, found = (found[0] if back and found else None), found[back:]
+async def _results(queries: ScheduleQueriesDep, filters: Filters, offset: int, shown_day: str = "") -> dict[str, Any]:
+    """One page of free slots; a 51st row only tells that "Показать ещё" is needed and is not shown.
+
+    `shown_day` is the day of the last row already on screen. It travels in the "Показать ещё" address, because
+    the list may change between two requests; anything that is not a date is ignored.
+    """
+    found = await queries.free_slots(FreeSlotsQuery(**filters.query, limit=PAGE_SIZE + 1, offset=offset))
+    slots = found[:PAGE_SIZE]
     more_url = None
     if len(found) > PAGE_SIZE:
-        more_url = f"{SCHEDULE_PATH}?" + urlencode({**filters.values, "offset": offset + PAGE_SIZE})
-    return {"slots": found[:PAGE_SIZE], "more_url": more_url, "offset": offset, "previous": previous}
+        params = {**filters.values, "offset": offset + PAGE_SIZE, "shown_day": local_date(slots[-1].start_at)}
+        more_url = f"{SCHEDULE_PATH}?" + urlencode(params)
+    day, _ = read_day(shown_day)
+    return {"slots": slots, "more_url": more_url, "offset": offset, "shown_day": page_date(day) if day else None}
 
 
 async def _options(directory: ScheduleDirectoryDep) -> dict[str, Any]:
@@ -80,7 +85,7 @@ async def schedule_page(
     if filters.errors:
         context |= {"slots": [], "more_url": None, "offset": 0, "oob": is_htmx(request)}
         return reject_filters(render(request, "cabinet/schedule.html", "partials/slot_filters.html", context, 422))
-    context |= await _results(queries, filters, offset)
+    context |= await _results(queries, filters, offset, params.get("shown_day", ""))
     partial = "partials/slot_rows.html" if offset else "partials/slot_results.html"
     return render(request, "cabinet/schedule.html", partial, context)
 
