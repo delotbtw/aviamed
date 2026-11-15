@@ -181,12 +181,12 @@ legend + * { clear: both; }
 .row-actions .btn:disabled, .row-actions .btn[aria-busy="true"] { border-color: var(--color-rule); background: var(--color-sheet-3); color: var(--color-muted); }
 .row-actions .btn[aria-busy="true"]::after { content: none; }
 .ledger--data tbody:has(.ledger__note) > tr { background: var(--color-error-soft); }
-/* the queue has eight columns: tighter cells and wrapping buttons leave room for the two names (3rd and 4th) */
+/* the queue has eight columns: tighter cells and a two-line time keep the row buttons side by side */
 @media (min-width: 40.01rem) {
   #queue-table { font-size: var(--text-sm); }
   #queue-table th, #queue-table td { padding-inline-end: var(--space-xs); }
-  #queue-table td:nth-child(3), #queue-table td:nth-child(4) { width: 11rem; }
-  #queue-table .row-actions { flex-wrap: wrap; }
+  #queue-table td:nth-child(3), #queue-table td:nth-child(4) { width: 9.5rem; }
+  #queue-table td:nth-child(2) { width: 4.5rem; white-space: normal; }
   #queue-table .tag { white-space: nowrap; }
 }
 .filters { margin-bottom: var(--space-lg); }
