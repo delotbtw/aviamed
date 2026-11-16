@@ -5,8 +5,7 @@ document.documentElement.classList.add("js");
 // - 4xx with an HTML fragment (validation, conflict, rate limit, wrong password on /login) is swapped in,
 //   and so is a 503 with Retry-After (a busy row lock; the fragment says to repeat).
 // - 401 elsewhere and 403 carry HX-Redirect, and anything that is not HTML (JSON from the origin check) is never swapped.
-// - Everything else that fails (5xx, dropped connection) gets a visible alert above the form.
-// It is pinned to the bottom of the screen (main.css), so it is seen wherever the button was pressed.
+// - Everything else that fails (5xx, dropped connection) gets a visible alert.
 var ALERT_CLASS = "alert alert-error js-alert";
 // the same mark as the server's error alerts (macros.html `alert_icon`)
 var ALERT_ICON = '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 1.5h8L18.5 6v8L14 18.5H6L1.5 14V6z"/><path d="m7 7 6 6M13 7l-6 6"/></svg><span></span>';
@@ -21,23 +20,57 @@ function showAlert(text) {
   }
   box.innerHTML = ALERT_ICON;
   box.querySelector("span").textContent = text;
-  document.body.appendChild(box);
+  toast(box);
   box.focus();
 }
 
-// Close button of a pinned notice. The box is emptied, not removed: the next booking swaps its answer into the same id.
+// Every alert, from the server or from here, pops up in the #toasts stack (top right) and leaves after 15 seconds
+// or on "Закрыть". An alert with an id leaves an empty box in its place: HTMX swaps the next answer into it.
+var TOAST_MS = 15000;
+var TOAST_LEAVE_MS = 200; // the length of the toast-out animation (main.css)
+
+function toast(box) {
+  var stack = document.getElementById("toasts");
+  if (!stack) return;
+  if (box.id) {
+    var place = document.createElement("div");
+    place.id = box.id;
+    box.before(place);
+    box.dataset.source = box.id;
+    box.removeAttribute("id");
+  }
+  if (!box.querySelector("[data-dismiss]")) {
+    box.insertAdjacentHTML("beforeend", '<button type="button" class="alert__close" data-dismiss aria-label="Закрыть">&times;</button>');
+  }
+  // a newer answer of the same place, or the same words again, replaces the old notice
+  stack.querySelectorAll(".alert").forEach(function (old) {
+    if (old !== box && ((box.dataset.source && old.dataset.source === box.dataset.source) || old.textContent === box.textContent)) old.remove();
+  });
+  stack.appendChild(box);
+  setTimeout(function () { dismiss(box); }, TOAST_MS);
+}
+
+function dismiss(box) {
+  if (!box.isConnected) return;
+  if (box.contains(document.activeElement)) {
+    var back = document.getElementById("slots-results") || document.getElementById("main");
+    back.tabIndex = -1;
+    back.focus({ preventScroll: true });
+  }
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return box.remove();
+  box.classList.add("is-leaving");
+  setTimeout(function () { box.remove(); }, TOAST_LEAVE_MS);
+}
+
+function toastAll() {
+  document.querySelectorAll("main .alert").forEach(toast);
+}
+
+toastAll(); // this script is deferred: the alerts of a full page load are already there
+
 document.addEventListener("click", function (e) {
   var button = e.target.closest("[data-dismiss]");
-  if (!button) return;
-  var box = button.closest(".alert");
-  var empty = document.createElement("div");
-  empty.id = box.id;
-  box.replaceWith(empty);
-  var results = document.getElementById("slots-results");
-  if (results) {
-    results.tabIndex = -1;
-    results.focus({ preventScroll: true });
-  }
+  if (button) dismiss(button.closest(".alert"));
 });
 
 document.addEventListener("htmx:beforeRequest", function () {
@@ -70,15 +103,16 @@ document.addEventListener("htmx:sendError", function (e) {
   showAlert("Нет связи с сервером. Проверьте соединение и повторите.");
 });
 
-// After a swap move focus to the first invalid field or the error alert inside what was swapped in,
-// otherwise to the row that was just replaced (it carries data-focus).
+// After a swap the new alerts go to the stack, then focus moves to the first invalid field inside what was swapped in,
+// otherwise to the row that was just replaced (it carries data-focus) or to the error alert.
 document.addEventListener("htmx:afterSettle", function (e) {
   var scope = e.target;
-  if (!scope.querySelector) return;
+  if (!scope.querySelector) return toastAll();
   var inside = function (selector) {
     return scope.matches(selector) ? scope : scope.querySelector(selector);
   };
-  var target = inside("[aria-invalid='true']") || inside(".alert-error") || inside("[data-focus]");
+  var target = inside("[aria-invalid='true']") || inside("[data-focus]") || inside(".alert-error");
+  toastAll(); // before focusing: moving a focused element would blur it
   if (target) target.focus();
 });
 
@@ -114,21 +148,27 @@ document.addEventListener("alpine:init", function () {
         if (!item) return;
         this.id = item.dataset.athleteId;
         this.name = item.dataset.athleteName;
+        htmx.trigger(this.$refs.search, "htmx:abort"); // a late answer must not reopen the list
         var error = document.getElementById("athlete-error");
         if (error) error.textContent = "";
-        this.$refs.results.replaceChildren();
-        this.$refs.search.value = "";
+        this.closeList();
+        this.$refs.search.value = this.name;
         this.$refs.search.focus();
         this.apply();
       },
       clear: function () {
         this.id = "";
         this.name = "";
+        this.$refs.search.value = "";
+        this.$refs.search.readOnly = false;
         this.$refs.search.focus();
         this.apply();
       },
+      closeList: function () {
+        this.$refs.results.replaceChildren();
+      },
       apply: function () {
-        var form = this.$el.dataset.apply && document.querySelector(this.$el.dataset.apply);
+        var form = this.$root.dataset.apply && document.querySelector(this.$root.dataset.apply);
         if (form) this.$nextTick(function () { htmx.trigger(form, "submit"); });
       }
     };

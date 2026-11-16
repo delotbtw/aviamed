@@ -62,7 +62,16 @@ def domain_message(exc: DomainError) -> str:
 
 def rate_limit_message(exc: RateLimited) -> str:
     minutes = max(1, -(-exc.retry_after // 60))
-    return f"Слишком много попыток, повторите через {minutes} мин"
+    return f"Слишком много попыток, повторите через {minutes} {_minutes_word(minutes)}"
+
+
+def _minutes_word(n: int) -> str:
+    """Accusative after "через": 1 минуту, 2 минуты, 5 минут."""
+    if n % 10 == 1 and n % 100 != 11:
+        return "минуту"
+    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
+        return "минуты"
+    return "минут"
 
 
 def validation_errors(exc: ValidationError) -> dict[str, str]:

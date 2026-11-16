@@ -40,7 +40,7 @@ def test_T12_nav_links_by_role(role, href):
 async def test_T12_cabinet_page_renders_the_links(client, clock, users_by_role, web_session, role):
     web_session(client, users_by_role[role])
 
-    html = (await client.get("/cabinet")).text
+    html = (await client.get("/cabinet/password")).text
 
     for href, labels in LINKS.items():
         if role in labels:

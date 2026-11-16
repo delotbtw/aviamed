@@ -74,13 +74,33 @@ async def test_M3_current_section_is_marked_only_on_its_link(client, clock, user
     assert by_id(root, "side-nav").find("a", href="/cabinet/slots").attrs["aria-current"] == "page"
 
 
-@pytest.mark.parametrize("role", list(Role))
-async def test_M3_cabinet_start_has_drawer_only_menu_and_marks_nothing(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
+async def test_M3_coach_cabinet_start_has_drawer_only_menu_and_marks_nothing(client, clock, users_by_role, web_session):
+    root = await cabinet(client, users_by_role, web_session, Role.COACH)
 
     assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]  # phone drawer, no desktop column
     assert by_id(root, "menu-toggle") is not None
     assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
+    assert by_id(root, "drawer").find("a", href="/cabinet") is not None
+
+
+HOMES = [
+    (Role.ADMIN, "/cabinet/schedule"),
+    (Role.REGISTRAR, "/cabinet/schedule"),
+    (Role.DOCTOR, "/cabinet/slots"),
+    (Role.ATHLETE, "/cabinet/appointments"),
+]
+
+
+@pytest.mark.parametrize(("role", "home"), HOMES)
+async def test_M3_cabinet_start_redirects_to_the_main_section(client, clock, users_by_role, web_session, role, home):
+    web_session(client, users_by_role[role])
+
+    resp = await client.get("/cabinet")
+
+    assert resp.status_code == 303 and resp.headers["location"] == home
+    root = parse((await client.get(home)).text)
+    assert [a.attrs["href"] for a in by_id(root, "side-nav").find_all("a") if a.attrs.get("aria-current")] == [home]
+    assert by_id(root, "drawer").find("a", href="/cabinet") is None  # no "Главная кабинета" in the phone menu
 
 
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.REGISTRAR, Role.DOCTOR, Role.ATHLETE, Role.COACH])
@@ -108,12 +128,14 @@ async def test_M5_guest_pages_have_no_menu(client, path):
 
 
 @pytest.mark.parametrize("role", list(Role))
-async def test_M6_cabinet_start_has_greeting_and_tiles_for_each_link(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
+async def test_M6_cabinet_start_has_no_greeting_and_no_tiles(client, clock, users_by_role, web_session, role):
+    web_session(client, users_by_role[role])
 
-    main = by_id(root, "main")
-    assert "Здравствуйте, Иван" in main.text
-    assert [a.attrs["href"] for a in main.by_class("tile")] == [x.href for x in nav_links(User(role=role))]
+    resp = await client.get("/cabinet", follow_redirects=True)
+
+    root = parse(resp.text)
+    assert "Здравствуйте" not in by_id(root, "main").text and root.by_class("tile") == []
+    assert by_id(root, "next-visit") is None
 
 
 async def test_M6_coach_sees_a_stub_until_wards_page_exists(client, clock, users_by_role, web_session):
@@ -123,16 +145,16 @@ async def test_M6_coach_sees_a_stub_until_wards_page_exists(client, clock, users
     assert home is not None and "Раздел со статусом допуска подопечных появится позже" in home.text
 
 
-@pytest.mark.parametrize("role", [Role.ADMIN, Role.REGISTRAR, Role.DOCTOR, Role.ATHLETE])
-async def test_M6_only_the_coach_has_the_stub(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
+@pytest.mark.parametrize(("role", "home"), HOMES)
+async def test_M6_only_the_coach_has_the_stub(client, clock, users_by_role, web_session, role, home):
+    root = await cabinet(client, users_by_role, web_session, role, home)
 
     assert by_id(root, "coach-home") is None
 
 
 @pytest.mark.parametrize("role", list(Role))
 async def test_M7_user_box_has_name_and_logout_and_header_has_no_role(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
+    root = await cabinet(client, users_by_role, web_session, role, "/cabinet/password")
 
     header = root.find("header")  # the masthead is the first header of the page
     box = by_id(root, "user-box")
@@ -148,7 +170,7 @@ async def test_M7_user_box_has_name_and_logout_and_header_has_no_role(client, cl
 
 @pytest.mark.parametrize("role", list(Role))
 async def test_M7_header_outside_the_user_box_has_only_the_brand_link(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
+    root = await cabinet(client, users_by_role, web_session, role, "/cabinet/password")
     header = root.find("header")
     box = by_id(root, "user-box")
 
@@ -188,12 +210,13 @@ async def test_unknown_path_stays_json_for_api_clients(client):
 async def test_athlete_home_without_appointments_offers_booking(client, clock, athlete, web_session):
     web_session(client, athlete)
 
-    block = by_id(parse((await client.get("/cabinet")).text), "next-visit")
+    resp = await client.get("/cabinet", follow_redirects=True)
 
-    assert "Записей пока нет" in block.text and block.find("a", href="/cabinet/schedule") is not None
+    block = by_id(parse(resp.text), "upcoming-appointments")
+    assert "Предстоящих записей нет" in block.text and block.find("a", href="/cabinet/schedule") is not None
 
 
-async def test_athlete_home_shows_the_nearest_own_active_appointment(
+async def test_athlete_home_shows_only_own_active_appointments_as_upcoming(
     client, clock, athlete, athlete2, doctor, make_slot, make_booking, force_status, web_session
 ):
     cancelled = await make_booking(await make_slot(doctor, at(9)), athlete)
@@ -202,7 +225,8 @@ async def test_athlete_home_shows_the_nearest_own_active_appointment(
     await make_booking(await make_slot(doctor, at(11)), athlete)
     web_session(client, athlete)
 
-    block = by_id(parse((await client.get("/cabinet")).text), "next-visit")
+    resp = await client.get("/cabinet", follow_redirects=True)
 
-    assert "03.11.2026, 11:00" in block.text and block.find("a", href="/cabinet/appointments") is not None
+    block = by_id(parse(resp.text), "upcoming-appointments")
+    assert "03.11.2026" in block.text and "11:00–" in block.text
     assert "09:00" not in block.text and "10:00" not in block.text

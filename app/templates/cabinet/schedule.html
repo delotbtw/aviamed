@@ -6,12 +6,14 @@
   <div class="workspace workspace--wide stack">
     {{ page_head(section_title(user, "/cabinet/schedule")) }}
     {% if staff %}
-      <section class="sheet" aria-label="Спортсмен для записи">
+      <section class="sheet sheet--picker" aria-label="Спортсмен для записи">
         {{ athlete_picker() }}
       </section>
     {% endif %}
-    <section class="sheet" aria-label="Слоты приёма">
+    <section class="sheet" aria-label="Фильтры расписания">
       {% include "partials/slot_filters.html" %}
+    </section>
+    <section class="sheet" aria-label="Слоты приёма">
       <div aria-live="polite"><div id="booking-result"></div></div>
       <div id="slots-results" class="results">
         {% include "partials/slot_results.html" %}

@@ -17,10 +17,9 @@
   <script defer src="{{ url_for('static', path='js/alpine-3.14.9.min.js') }}"></script>
 </head>
 <body x-data="{ busy: false, menuOpen: false, closeMenu() { if (!this.menuOpen) return; this.menuOpen = false; this.$nextTick(() => this.$refs.menuToggle.focus()) } }" @htmx:before-request="busy = true" @htmx:after-request="busy = false" @keydown.escape.window="closeMenu()" @resize.window="if (menuOpen && !window.matchMedia('(max-width: 56rem)').matches) menuOpen = false">
-  <a class="skip-link" href="#main">К содержимому</a>
   {% set has_menu = user is defined and user is not none %}
   {% set links = nav_links(user) if has_menu else [] %}
-  {% set show_shell = links and not landing and not home and not centered %}
+  {% set show_shell = links and not landing and not centered %}
   <header class="masthead" :inert="menuOpen">
     <div class="container masthead__bar">
       <a class="wordmark" href="{{ '/cabinet' if has_menu else '/' }}" aria-label="АвиаМед, {{ 'главная' if has_menu else 'главная страница' }}">{{ logo_mark() }}АвиаМед</a>
@@ -62,7 +61,7 @@
         </ul>
       </nav>
       <div class="drawer__account">
-        <a class="btn" href="/cabinet">Главная кабинета</a>
+        {% if user.role.value == "coach" %}<a class="btn" href="/cabinet">Главная кабинета</a>{% endif %}
         <a class="btn" href="/cabinet/password">Сменить пароль</a>
         <form method="post" action="/logout">
           <button type="submit" class="btn btn--logout">Выйти</button>
@@ -71,10 +70,11 @@
     </aside>
     <div class="shell__scrim" :class="{ 'is-open': menuOpen }" @click="closeMenu()"></div>
   {% endif %}
-  <main id="main" class="{% if show_shell %}page shell__main{% elif not landing %}container page{% if home or centered %} page--center{% endif %}{% endif %}" :inert="menuOpen">
+  <main id="main" class="{% if show_shell %}page shell__main{% elif not landing %}container page{% if centered %} page--center{% endif %}{% endif %}" :inert="menuOpen">
     {% block content %}{% endblock %}
   </main>
   {% if show_shell %}</div>{% endif %}
+  <div id="toasts" class="toasts" aria-live="polite"></div>
   <footer class="footer" :inert="menuOpen">
     <div class="container footer__inner">
       <p class="footer__name">АвиаМед</p>

@@ -6,8 +6,10 @@
   <div class="workspace workspace--wide stack">
     {% if staff %}
       {{ page_head(section_title(user, "/cabinet/appointments")) }}
-      <section class="sheet" aria-label="Записи на день">
+      <section class="sheet sheet--picker" aria-label="Спортсмен">
         {{ athlete_picker(values.get("athlete_id", ""), athlete_name, apply="#queue-filters") }}
+      </section>
+      <section class="sheet" aria-label="Записи на день">
         {% include "partials/queue_filters.html" %}
         <div id="queue-results" class="results">
           {% include "partials/queue_results.html" %}

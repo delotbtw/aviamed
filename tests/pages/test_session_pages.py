@@ -46,7 +46,7 @@ async def test_H2_login_success_redirects_and_sets_both_cookies(client, doctor, 
     assert "access_token" in cookies and "refresh_token" in cookies
     rows = await sql("SELECT id FROM refresh_tokens WHERE user_id = :u", u=doctor.id)
     assert len(rows) == 1
-    assert (await client.get("/cabinet")).status_code == 200
+    assert (await client.get("/cabinet", follow_redirects=True)).status_code == 200
 
 
 async def test_H2_login_honours_relative_next(client, registrar):
@@ -158,7 +158,7 @@ async def test_H7_expired_access_with_valid_refresh_rotates_session(client, doct
     assert new_refresh != pair["refresh_token"]
     [old] = await sql("SELECT revoked_at FROM refresh_tokens WHERE token_hash = :h", h=sha256(pair["refresh_token"]))
     assert old["revoked_at"] is not None
-    assert (await client.get("/cabinet")).status_code == 200
+    assert (await client.get("/cabinet", follow_redirects=True)).status_code == 200
 
 
 async def test_H7_auth_session_with_garbage_refresh_goes_to_login(client):

@@ -2,7 +2,9 @@
 
 import pytest
 
+from app.core.exceptions import RateLimited
 from app.core.rbac import Role
+from app.web.messages import rate_limit_message
 from tests.helpers import athlete_payload
 from tests.pages.dom import by_id, parse
 from tests.schedule.support import HX
@@ -32,9 +34,9 @@ async def test_F1_page_head_has_only_the_title(client, clock, users_by_role, web
 
 
 @pytest.mark.parametrize("path", ["/login", "/cabinet"])
-async def test_F1_EXTRA_login_and_cabinet_start_have_no_caption(client, clock, admin, web_session, path):
+async def test_F1_EXTRA_login_and_cabinet_start_have_no_caption(client, clock, users_by_role, web_session, path):
     if path == "/cabinet":
-        web_session(client, admin)
+        web_session(client, users_by_role[Role.COACH])  # the only role whose cabinet start is a page
 
     root = parse((await client.get(path)).text)
 
@@ -75,3 +77,13 @@ async def test_F3_date_field_is_a_masked_text_input(client, registrar, web_sessi
     field = by_id(parse((await client.get(ATHLETES)).text), "f-birth_date")
 
     assert field.attrs["type"] == "text" and field.attrs["placeholder"] == "дд.мм.гггг"
+
+
+@pytest.mark.parametrize(
+    ("seconds", "tail"),
+    [(30, "1 минуту"), (120, "2 минуты"), (300, "5 минут"), (660, "11 минут"), (900, "15 минут"), (1260, "21 минуту")],
+)
+def test_rate_limit_message_spells_the_minutes(seconds, tail):
+    message = rate_limit_message(RateLimited(retry_after=seconds))
+
+    assert message == f"Слишком много попыток, повторите через {tail}"

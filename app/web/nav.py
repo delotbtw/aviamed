@@ -19,6 +19,14 @@ SCHEDULE_PATH = "/cabinet/schedule"
 APPOINTMENTS_PATH = "/cabinet/appointments"
 SLOTS_PATH = "/cabinet/slots"
 
+# Where "/cabinet" leads: the main section of the role. A coach has none and stays on the cabinet page.
+HOME_PATHS: dict[Role, str] = {
+    Role.ADMIN: SCHEDULE_PATH,
+    Role.REGISTRAR: SCHEDULE_PATH,
+    Role.DOCTOR: SLOTS_PATH,
+    Role.ATHLETE: APPOINTMENTS_PATH,
+}
+
 # Page -> the action that gates it. Pages and the menu both read this, so a link never leads to a 403.
 PAGE_ACTIONS: dict[str, Action] = {
     SCHEDULE_PATH: Action.SLOT_VIEW_FREE,

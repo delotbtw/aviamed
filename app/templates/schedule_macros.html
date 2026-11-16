@@ -5,21 +5,22 @@
 {# Search by surname + the chosen athlete. The hidden fields are what the page sends; app.js `athletePicker` fills them.
    `apply` is a selector of a form to submit after a choice. #}
 {% macro athlete_picker(selected_id="", selected_name="", apply=none) %}
-  <div class="picker" x-data="athletePicker" data-selected-name="{{ selected_name }}"{% if apply %} data-apply="{{ apply }}"{% endif %} @click="pick($event)">
+  <div class="picker" x-data="athletePicker" data-selected-name="{{ selected_name }}"{% if apply %} data-apply="{{ apply }}"{% endif %}
+       @click="pick($event)" @click.outside="closeList()" @focusin.window="if (!$root.contains($event.target)) closeList()" @keydown.escape="closeList()">
     <div class="field">
       <label for="athlete-search">Спортсмен</label>
-      <input id="athlete-search" name="q" type="search" autocomplete="off" maxlength="100" x-ref="search"
-             hx-get="/cabinet/schedule/athletes" hx-trigger="input changed delay:300ms, search" hx-target="#athlete-results" hx-sync="this:replace"
-             aria-describedby="h-athlete-search">
-      <small class="hint" id="h-athlete-search">Первые буквы фамилии, не меньше двух</small>
+      <div class="picker__row">
+        <div class="picker__box">
+          <input id="athlete-search" name="q" type="search" autocomplete="off" maxlength="100" x-ref="search"
+                 {% if selected_id %}value="{{ selected_name }}" readonly{% endif %} :readonly="!!id"
+                 hx-get="/cabinet/schedule/athletes" hx-trigger="input changed delay:300ms, search" hx-target="#athlete-results" hx-sync="this:replace">
+          <div id="athlete-results" class="picker__results" x-ref="results" aria-live="polite"></div>
+        </div>
+        <button type="button" class="btn"{% if not selected_id %} hidden{% endif %} :hidden="!id" @click.stop="clear()">Сбросить выбор</button>
+      </div>
     </div>
-    <div id="athlete-results" x-ref="results" aria-live="polite"></div>
     <small class="error" id="athlete-error" role="alert"></small>
-    <p id="selected-athlete" class="picker__chosen{{ ' is-chosen' if selected_id }}" :class="{ 'is-chosen': id }" aria-live="polite">
-      <span class="picker__tag"{% if not selected_id %} hidden{% endif %} :hidden="!id">Выбран</span>
-      <span x-text="name || 'Спортсмен не выбран'">{{ selected_name or "Спортсмен не выбран" }}</span>
-      <button type="button" class="btn btn--quiet" hidden :hidden="!id" @click.stop="clear()">Сбросить выбор</button>
-    </p>
+    <p id="selected-athlete" class="visually-hidden" aria-live="polite" x-text="name || 'Спортсмен не выбран'">{{ selected_name or "Спортсмен не выбран" }}</p>
     <input type="hidden" id="athlete-id" name="athlete_id" value="{{ selected_id }}" x-ref="id" :value="id">
   </div>
 {% endmacro %}
@@ -65,7 +66,7 @@
       <tr id="appt-{{ a.id }}" data-status="{{ a.status }}"{% if focus %} tabindex="-1" data-focus{% endif %}
           x-data="{ busy: false }" @htmx:before-request="busy = true" @htmx:after-request="busy = false">
         <td data-label="Дата" class="ledger__when ledger__title">{{ a.start_at|local_date }}</td>
-        <td data-label="Время" class="ledger__when ledger__title">{{ a.start_at|local_time }} до {{ a.end_at|local_time }}</td>
+        <td data-label="Время" class="ledger__when ledger__title">{{ a.start_at|local_time }}–{{ a.end_at|local_time }}</td>
         {% if staff %}<td data-label="Спортсмен" class="ledger__title ledger__title--who">{{ a.athlete_name }}</td>{% endif %}
         <td data-label="Врач"{% if not staff %} class="ledger__title ledger__title--who"{% endif %}>{{ a.doctor_name }}{% if not a.doctor_active %} <small class="hint">врач не принимает</small>{% endif %}</td>
         <td data-label="Специальность">{{ a.specialty }}</td>
@@ -117,7 +118,7 @@
       {% set labels = {"close": "Закрыть", "reopen": "Открыть"} %}
       <tr id="slot-{{ s.id }}" data-status="{{ s.status }}"{% if focus %} tabindex="-1" data-focus{% endif %}
           x-data="{ busy: false }" @htmx:before-request="busy = true" @htmx:after-request="busy = false">
-        <td data-label="Время" class="ledger__when ledger__title">{{ s.start_at|local_time }} до {{ s.end_at|local_time }}</td>
+        <td data-label="Время" class="ledger__when ledger__title">{{ s.start_at|local_time }}–{{ s.end_at|local_time }}</td>
         {% if show_doctor %}<td data-label="Врач" class="ledger__title ledger__title--who">{{ s.doctor_name }}</td>{% endif %}
         <td data-label="Статус"><span class="tag{{ {'free': ' tag--ok', 'booked': ' tag--accent'}.get(s.status, '') }}">{{ slot_labels[s.status] }}</span></td>
         <td data-label="Спортсмен"{% if not s.appointment %} class="is-empty"{% endif %}>{{ s.appointment.athlete_name if s.appointment else "—" }}</td>

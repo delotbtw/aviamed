@@ -1,6 +1,5 @@
 """Jinja2/HTMX pages. Thin: parse the form, call an existing service through DI, render the result."""
 
-from datetime import timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
@@ -11,8 +10,8 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from app.auth.schemas import ChangePasswordRequest, LoginRequest
-from app.composition import AthleteRegistrationDep, AuthServiceDep, ScheduleQueriesDep, UserServiceDep
-from app.core.deps import CalendarDep, ClientIp, ClockDep, SettingsDep, UserAgent, UserRepoDep
+from app.composition import AthleteRegistrationDep, AuthServiceDep, UserServiceDep
+from app.core.deps import ClientIp, SettingsDep, UserAgent, UserRepoDep
 from app.core.errors import http_status_for
 from app.core.exceptions import AuthenticationFailed, DomainError, RateLimited
 from app.core.rbac import Action, Role, roles_for
@@ -20,7 +19,6 @@ from app.core.templating import templates
 from app.core.web import clear_auth_cookies, safe_next, set_auth_cookies
 from app.models.enums import TrainingStage
 from app.models.user import User
-from app.schedule.schemas import AppointmentsQuery
 from app.users.schemas import AthleteRegister, UserCreate
 from app.web import messages
 from app.web.appointment_pages import router as appointment_router
@@ -37,9 +35,9 @@ from app.web.deps import (
     require_page_roles,
 )
 from app.web.forms import echo, form_payload, reload_actor, render
-from app.web.nav import nav_links
+from app.web.nav import HOME_PATHS, nav_links
 from app.web.schedule_pages import router as schedule_router
-from app.web.schedule_view import APPOINTMENT_LABELS, HISTORY_DAYS, QUEUE_LIMIT, SLOT_LABELS, split_appointments
+from app.web.schedule_view import APPOINTMENT_LABELS, SLOT_LABELS
 from app.web.slot_pages import router as slot_router
 
 router = APIRouter(include_in_schema=False)
@@ -199,17 +197,10 @@ async def auth_session(
 
 
 @router.get("/cabinet")
-async def cabinet(
-    request: Request, user: PageUser, queries: ScheduleQueriesDep, clock: ClockDep, calendar: CalendarDep
-):
-    context: dict[str, Any] = {"user": user, "next_appointment": None}
-    if user.role is Role.ATHLETE:  # read only: the same query the "Моя запись" page runs
-        now = clock.now()
-        since = calendar.day_of(now) - timedelta(days=HISTORY_DAYS)
-        items = await queries.appointments(AppointmentsQuery(date_from=since, limit=QUEUE_LIMIT), user)
-        upcoming, _ = split_appointments(items, now)
-        context["next_appointment"] = min(upcoming, key=lambda item: item.start_at, default=None)
-    return templates.TemplateResponse(request, "cabinet/index.html", context)
+async def cabinet(request: Request, user: PageUser):
+    if home := HOME_PATHS.get(user.role):
+        return redirect(request, home)
+    return templates.TemplateResponse(request, "cabinet/index.html", {"user": user})
 
 
 @router.get("/cabinet/password")
