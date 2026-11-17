@@ -6,14 +6,14 @@
    `apply` is a selector of a form to submit after a choice. #}
 {% macro athlete_picker(selected_id="", selected_name="", apply=none) %}
   <div class="picker" x-data="athletePicker" data-selected-name="{{ selected_name }}"{% if apply %} data-apply="{{ apply }}"{% endif %}
-       @click="pick($event)" @click.outside="closeList()" @focusin.window="if (!$root.contains($event.target)) closeList()" @keydown.escape="closeList()">
+       @click="pick($event)" @click.outside="closeList()" @focusin.window="if (!$root.contains($event.target)) closeList()" @keydown.escape="closeList(); $refs.search.focus()">
     <div class="field">
       <label for="athlete-search">Спортсмен</label>
       <div class="picker__row">
         <div class="picker__box">
           <input id="athlete-search" name="q" type="search" autocomplete="off" maxlength="100" x-ref="search"
                  {% if selected_id %}value="{{ selected_name }}" readonly{% endif %} :readonly="!!id"
-                 hx-get="/cabinet/schedule/athletes" hx-trigger="input changed delay:300ms, search" hx-target="#athlete-results" hx-sync="this:replace">
+                 hx-get="/cabinet/schedule/athletes" hx-trigger="input changed delay:300ms, search[!this.readOnly]" hx-target="#athlete-results" hx-sync="this:replace">
           <div id="athlete-results" class="picker__results" x-ref="results" aria-live="polite"></div>
         </div>
         <button type="button" class="btn"{% if not selected_id %} hidden{% endif %} :hidden="!id" @click.stop="clear()">Сбросить выбор</button>

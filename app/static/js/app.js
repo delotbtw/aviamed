@@ -148,7 +148,6 @@ document.addEventListener("alpine:init", function () {
         if (!item) return;
         this.id = item.dataset.athleteId;
         this.name = item.dataset.athleteName;
-        htmx.trigger(this.$refs.search, "htmx:abort"); // a late answer must not reopen the list
         var error = document.getElementById("athlete-error");
         if (error) error.textContent = "";
         this.closeList();
@@ -165,6 +164,7 @@ document.addEventListener("alpine:init", function () {
         this.apply();
       },
       closeList: function () {
+        htmx.trigger(this.$refs.search, "htmx:abort"); // a late answer must not reopen the list
         this.$refs.results.replaceChildren();
       },
       apply: function () {
