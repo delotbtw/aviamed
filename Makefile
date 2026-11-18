@@ -7,13 +7,23 @@ export ADMIN_PASSWORD  # passed to containers by name (-e ADMIN_PASSWORD), never
 help:  ## Список команд
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
 
-env:  ## Создать .env из .env.example и сгенерировать SECRET_KEY, если там заглушка
+env:  ## Создать .env из .env.example и сгенерировать недостающие ключи
 	@test -f .env || cp .env.example .env
 	@if grep -qi '^SECRET_KEY=.*change-me' .env; then \
 		key=$$(openssl rand -hex 32); \
 		sed -i.bak "s|^SECRET_KEY=.*|SECRET_KEY=$$key|" .env && rm -f .env.bak; \
 		echo "SECRET_KEY сгенерирован в .env"; \
 	fi
+	@# Only appends: existing lines stay as they are, and for a repeated name the last line wins.
+	@for name in FIELD_ENCRYPTION_KEYS FINGERPRINT_KEY; do \
+		prefix="^[[:space:]]*(export[[:space:]]+)?$$name[[:space:]]*="; \
+		if grep -E "$$prefix" .env | grep -Evq "$$prefix[[:space:]]*(\"\"|'')?[[:space:]]*$$"; then continue; fi; \
+		key=$$(openssl rand -base64 32) || exit 1; \
+		if [ $$name = FIELD_ENCRYPTION_KEYS ]; then key="1:$$key"; fi; \
+		if [ -n "$$(tail -c1 .env)" ]; then echo >> .env; fi; \
+		printf '%s=%s\n' "$$name" "$$key" >> .env; \
+		echo "$$name сгенерирован в .env"; \
+	done
 
 build: env  ## Собрать образы
 	docker compose build
