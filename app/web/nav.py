@@ -19,7 +19,7 @@ SCHEDULE_PATH = "/cabinet/schedule"
 APPOINTMENTS_PATH = "/cabinet/appointments"
 SLOTS_PATH = "/cabinet/slots"
 
-# Where "/cabinet" leads: the main section of the role. A coach has none and stays on the cabinet page.
+# Where "/cabinet" leads: the main section of the role. Roles not listed here stay on the cabinet page.
 HOME_PATHS: dict[Role, str] = {
     Role.ADMIN: SCHEDULE_PATH,
     Role.REGISTRAR: SCHEDULE_PATH,
@@ -47,9 +47,7 @@ _LINKS: tuple[tuple[Action | None, NavLink], ...] = (
     ),
     (
         Action.USER_CREATE,
-        NavLink(
-            "/cabinet/users/new", "Создать пользователя", "Врач, регистратура, тренер или администратор", _ACCOUNT_GROUP
-        ),
+        NavLink("/cabinet/users/new", "Создать пользователя", "Сотрудник медцентра или тренер", _ACCOUNT_GROUP),
     ),
 )
 

@@ -9,7 +9,9 @@ router = APIRouter(prefix="/examinations", tags=["examinations"])
 
 
 @router.get("/{exam_id}", response_model=ExaminationRead)
-async def get_exam(exam_id: int, session: SessionDep, actor=Depends(require_roles(Role.DOCTOR, Role.ATHLETE))):
+async def get_exam(
+    exam_id: int, session: SessionDep, actor=Depends(require_roles(Role.DOCTOR, Role.SPORTS_DOCTOR, Role.ATHLETE))
+):
     return await ExaminationService(session).get(exam_id, actor)
 
 

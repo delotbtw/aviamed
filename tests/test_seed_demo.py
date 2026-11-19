@@ -32,7 +32,11 @@ async def test_seed_creates_reference_data_and_one_user_per_role(db_engine, clea
     assert all(u["is_active"] and u["password_hash"].startswith("$argon2") for u in users.values())
     [doctor] = await sql("SELECT * FROM doctor_profiles WHERE user_id = :i", i=users[DEMO_EMAILS[Role.DOCTOR]]["id"])
     [spec] = await sql("SELECT name FROM specialties WHERE id = :i", i=doctor["specialty_id"])
-    assert spec["name"] == "Спортивная медицина" and doctor["can_issue_conclusion"] is True
+    assert spec["name"] != "Спортивная медицина"
+    sports_doctor_id = users[DEMO_EMAILS[Role.SPORTS_DOCTOR]]["id"]
+    [sports_doctor] = await sql("SELECT * FROM doctor_profiles WHERE user_id = :i", i=sports_doctor_id)
+    [spec] = await sql("SELECT name FROM specialties WHERE id = :i", i=sports_doctor["specialty_id"])
+    assert spec["name"] == "Спортивная медицина"
     athlete_id = users[DEMO_EMAILS[Role.ATHLETE]]["id"]
     [athlete] = await sql("SELECT * FROM athlete_profiles WHERE user_id = :i", i=athlete_id)
     assert athlete["coach_id"] in {u["id"] for u in users.values() if u["role"] == Role.COACH.value}
@@ -83,4 +87,4 @@ async def test_seed_demo_never_prints_a_custom_password(db_engine, clean_db):
 
     assert result.returncode == 0, result.stderr
     assert secret not in result.stdout + result.stderr
-    assert "demo-doctor@example.com" in result.stdout
+    assert DEMO_EMAILS[Role.DOCTOR] in result.stdout

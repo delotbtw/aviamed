@@ -62,7 +62,6 @@ class DoctorProfile(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
     specialty_id: Mapped[int] = mapped_column(ForeignKey("specialties.id", ondelete="RESTRICT"))
     cabinet: Mapped[str | None] = mapped_column(String(32))
-    can_issue_conclusion: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
     user: Mapped[User] = relationship(back_populates="doctor_profile")
 

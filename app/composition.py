@@ -131,10 +131,13 @@ ReferenceValidatorDep = Annotated[ReferenceValidator, Depends(get_reference_vali
 
 def get_profile_creators(session: SessionDep, references: ReferenceValidatorDep) -> dict[Role, ProfileCreator]:
     staff = StaffProfileCreator(StaffProfileRepository(session))
+    doctor = DoctorProfileCreator(DoctorProfileRepository(session), references)
     return {
-        Role.DOCTOR: DoctorProfileCreator(DoctorProfileRepository(session), references),
+        Role.DOCTOR: doctor,
+        Role.SPORTS_DOCTOR: doctor,
         Role.COACH: CoachProfileCreator(CoachProfileRepository(session), references),
         Role.REGISTRAR: staff,
+        Role.DIRECTOR: staff,
         Role.ADMIN: staff,
     }
 

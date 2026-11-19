@@ -14,7 +14,7 @@ class ConclusionService:
         self.cases = MedicalCaseRepository(session)
 
     async def issue(self, data: ConclusionCreate, actor: User) -> Conclusion:
-        # TODO: can_issue_conclusion check, case awaiting_conclusion, all required exams done,
+        # TODO: CONCLUSION_ISSUE (sports doctor), case awaiting_conclusion, all required exams done,
         # number generation, valid_until <= 1 year, awaiting_conclusion -> completed, audit.
         raise not_implemented()
 

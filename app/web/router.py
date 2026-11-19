@@ -46,7 +46,7 @@ router.include_router(appointment_router)
 router.include_router(slot_router)
 
 WEB_LOGOUT_PATH = "/auth/web-logout"  # inside the refresh cookie's Path=/auth, so the browser sends the cookie here
-STAFF_ROLES = (Role.DOCTOR, Role.REGISTRAR, Role.COACH, Role.ADMIN)
+STAFF_ROLES = (Role.DOCTOR, Role.SPORTS_DOCTOR, Role.REGISTRAR, Role.DIRECTOR, Role.COACH, Role.ADMIN)
 
 
 def register_web_handlers(app: FastAPI) -> None:

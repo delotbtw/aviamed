@@ -43,11 +43,13 @@ class _NewAccount(StrictModel):
 
 
 # Profile fields allowed per role of the created user.
-_DOCTOR_FIELDS = frozenset({"specialty_id", "cabinet", "can_issue_conclusion"})
+_DOCTOR_FIELDS = frozenset({"specialty_id", "cabinet"})
 _STAFF_FIELDS = frozenset({"position", "workplace"})
 _COACH_FIELDS = frozenset({"sport_id"})
 _ROLE_FIELDS: dict[Role, frozenset[str]] = {
     Role.DOCTOR: _DOCTOR_FIELDS,
+    Role.SPORTS_DOCTOR: _DOCTOR_FIELDS,
+    Role.DIRECTOR: _STAFF_FIELDS,
     Role.REGISTRAR: _STAFF_FIELDS,
     Role.ADMIN: _STAFF_FIELDS,
     Role.COACH: _COACH_FIELDS,
@@ -56,11 +58,10 @@ _ROLE_FIELDS: dict[Role, frozenset[str]] = {
 
 class UserCreate(_NewAccount):
     role: Role
-    # doctor
+    # doctor, sports doctor
     specialty_id: int | None = None
     cabinet: Annotated[str, StringConstraints(strip_whitespace=True, max_length=32)] | None = None
-    can_issue_conclusion: bool = False
-    # registrar, admin
+    # registrar, director, admin
     position: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)] | None = None
     workplace: Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)] | None = None
     # coach
@@ -74,7 +75,7 @@ class UserCreate(_NewAccount):
         foreign = (_DOCTOR_FIELDS | _STAFF_FIELDS | _COACH_FIELDS) & self.model_fields_set - allowed
         if foreign:
             raise ValueError(f"Fields not allowed for role {self.role.value}: {', '.join(sorted(foreign))}")
-        if self.role is Role.DOCTOR and self.specialty_id is None:
+        if _ROLE_FIELDS[self.role] is _DOCTOR_FIELDS and self.specialty_id is None:
             raise ValueError("specialty_id is required for a doctor")
         return self
 

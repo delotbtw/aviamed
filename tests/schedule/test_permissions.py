@@ -9,7 +9,8 @@ from app.core.rbac import PERMISSIONS, Action, Role, Scope, roles_for, scope_for
 from tests.schedule.support import iso, msk
 
 ADMIN, REGISTRAR, DOCTOR, ATHLETE, COACH = Role.ADMIN, Role.REGISTRAR, Role.DOCTOR, Role.ATHLETE, Role.COACH
-ALL_ROLES = [ADMIN, REGISTRAR, DOCTOR, ATHLETE, COACH]
+SPORTS_DOCTOR, DIRECTOR = Role.SPORTS_DOCTOR, Role.DIRECTOR
+ALL_ROLES = [ADMIN, REGISTRAR, DOCTOR, SPORTS_DOCTOR, DIRECTOR, ATHLETE, COACH]
 
 ALLOWED: dict[str, set[Role]] = {
     "free_slots": {ADMIN, REGISTRAR, DOCTOR, ATHLETE},
@@ -145,7 +146,12 @@ def test_R9_slot_view_action_matches_the_matrix():
     slot_view = Action("slot_view")  # the new action must exist under this value
 
     assert PERMISSIONS[slot_view] == {ADMIN: Scope.FULL, REGISTRAR: Scope.FULL, DOCTOR: Scope.OWN}
-    assert scope_for(slot_view, ATHLETE) is None and scope_for(slot_view, COACH) is None
+    for role in (ATHLETE, COACH, SPORTS_DOCTOR, DIRECTOR):
+        assert scope_for(slot_view, role) is None
+
+
+def test_R_only_the_sports_doctor_issues_conclusions():
+    assert roles_for(Action.CONCLUSION_ISSUE) == {SPORTS_DOCTOR}
 
 
 @pytest.mark.parametrize("method", ["create_slot", "create_batch", "close", "reopen"])

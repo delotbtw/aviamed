@@ -11,6 +11,9 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["REDIS_URL"] = "redis://127.0.0.1:1/0"  # must never be used: Redis is replaced by fakeredis
 os.environ["SECRET_KEY"] = "test-secret-key-not-for-production-0123456789"
+# base64 of the fake 32-byte keys "test-field-encryption-key-000001" and "test-fingerprint-key-00000000002"
+os.environ["FIELD_ENCRYPTION_KEYS"] = "1:dGVzdC1maWVsZC1lbmNyeXB0aW9uLWtleS0wMDAwMDE="
+os.environ["FINGERPRINT_KEY"] = "dGVzdC1maW5nZXJwcmludC1rZXktMDAwMDAwMDAwMDI="
 os.environ["DEBUG"] = "false"
 
 import itertools  # noqa: E402
@@ -223,7 +226,6 @@ async def make_user(session_factory, specialty, sport):
         password: str = DEFAULT_PASSWORD,
         is_active: bool = True,
         coach_id: int | None = None,
-        can_issue_conclusion: bool = False,
         last_name: str = "Иванов",
         first_name: str = "Иван",
         middle_name: str | None = "Иванович",
@@ -247,13 +249,12 @@ async def make_user(session_factory, specialty, sport):
             s.add(user)
             await s.flush()
             match role:
-                case Role.DOCTOR:
+                case Role.DOCTOR | Role.SPORTS_DOCTOR:
                     s.add(
                         DoctorProfile(
                             user_id=user.id,
                             specialty_id=specialty_id or specialty,
                             cabinet=cabinet,
-                            can_issue_conclusion=can_issue_conclusion,
                         )
                     )
                 case Role.COACH:
@@ -268,7 +269,7 @@ async def make_user(session_factory, specialty, sport):
                             coach_id=coach_id,
                         )
                     )
-                case Role.ADMIN | Role.REGISTRAR:
+                case Role.ADMIN | Role.REGISTRAR | Role.DIRECTOR:
                     s.add(StaffProfile(user_id=user.id, position="Сотрудник"))
             await s.commit()
             return UserInfo(user.id, email, password, role)
@@ -303,8 +304,16 @@ async def athlete(make_user, coach):
 
 
 @pytest_asyncio.fixture
-async def users_by_role(admin, registrar, doctor, coach, athlete) -> dict[Role, UserInfo]:
-    return {Role.ADMIN: admin, Role.REGISTRAR: registrar, Role.DOCTOR: doctor, Role.COACH: coach, Role.ATHLETE: athlete}
+async def users_by_role(admin, registrar, doctor, coach, athlete, make_user) -> dict[Role, UserInfo]:
+    return {
+        Role.ADMIN: admin,
+        Role.REGISTRAR: registrar,
+        Role.DOCTOR: doctor,
+        Role.SPORTS_DOCTOR: await make_user(Role.SPORTS_DOCTOR),
+        Role.DIRECTOR: await make_user(Role.DIRECTOR),
+        Role.COACH: coach,
+        Role.ATHLETE: athlete,
+    }
 
 
 # --------------------------------------------------------------------------- login helpers

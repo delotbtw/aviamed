@@ -19,6 +19,8 @@ PASSWORD_LINK = "Сменить пароль"
         (Role.ATHLETE, [PASSWORD_LINK], [ATHLETE_LINK, USER_LINK]),
         (Role.DOCTOR, [PASSWORD_LINK], [ATHLETE_LINK, USER_LINK]),
         (Role.COACH, [PASSWORD_LINK], [ATHLETE_LINK, USER_LINK]),
+        (Role.SPORTS_DOCTOR, [PASSWORD_LINK], [ATHLETE_LINK, USER_LINK]),
+        (Role.DIRECTOR, [PASSWORD_LINK], [ATHLETE_LINK, USER_LINK]),
     ],
 )
 async def test_H9_cabinet_shows_name_and_side_menu_links(client, users_by_role, web_session, role, shown, hidden):
@@ -52,6 +54,8 @@ async def test_H9_cabinet_shows_name_and_side_menu_links(client, users_by_role, 
         (Role.ADMIN, "/cabinet/users/new", 200),
         (Role.DOCTOR, "/cabinet/athletes/new", 403),
         (Role.COACH, "/cabinet/users/new", 403),
+        (Role.SPORTS_DOCTOR, "/cabinet/users/new", 403),
+        (Role.DIRECTOR, "/cabinet/athletes/new", 403),
     ],
 )
 async def test_H10_direct_access_by_role(client, users_by_role, web_session, role, path, expected):
@@ -133,7 +137,7 @@ async def test_H12_user_form_has_role_dependent_doctor_fields(client, admin, web
     html = resp.text
     assert 'name="specialty_id"' in html
     assert 'name="cabinet"' in html
-    assert 'name="can_issue_conclusion"' in html
+    assert 'value="sports_doctor"' in html and 'value="director"' in html
     assert ":hidden=" in html  # fieldsets are toggled with :hidden (a server-rendered hidden attribute beats x-show)
     assert "x-data" in html
     assert 'name="role"' in html
@@ -144,18 +148,17 @@ async def test_H12_admin_creates_staff_through_the_form(client, admin, web_sessi
     data = {
         "email": "form-doctor1@example.com",
         "password": STRONG_PASSWORD,
-        "role": "doctor",
+        "role": "sports_doctor",
         "last_name": "Врачев",
         "first_name": "Врач",
         "specialty_id": str(specialty),
-        "can_issue_conclusion": "true",
     }
 
     resp = await client.post("/cabinet/users/new", data=data, headers={"HX-Request": "true"})
 
     assert resp.status_code in (200, 201) and "Создан" in resp.text
-    [prof] = await sql("SELECT can_issue_conclusion FROM doctor_profiles")
-    assert prof["can_issue_conclusion"] is True
+    [prof] = await sql("SELECT u.role FROM doctor_profiles d JOIN users u ON u.id = d.user_id")
+    assert prof["role"] == "sports_doctor"
 
 
 async def test_H13_password_page_has_three_fields(client, doctor, web_session):

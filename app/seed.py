@@ -64,11 +64,14 @@ DEMO_CONSENT_NUMBER = "DEMO-0001"
 CONSENT_TYPE = "personal_data_health"
 
 DEMO_DOMAIN = "example.com"  # the seed refuses a database with users outside this domain
+FORMER_SPORTS_DOCTOR_EMAIL = "demo-doctor@example.com"
 
 DEMO_EMAILS = {
     Role.ADMIN: "demo-admin@example.com",
     Role.REGISTRAR: "demo-registrar@example.com",
-    Role.DOCTOR: "demo-doctor@example.com",
+    Role.DOCTOR: "demo-doctor-2@example.com",
+    Role.SPORTS_DOCTOR: "demo-sports-doctor@example.com",
+    Role.DIRECTOR: "demo-director@example.com",
     Role.COACH: "demo-coach@example.com",
     Role.ATHLETE: "demo-athlete@example.com",
 }
@@ -77,13 +80,14 @@ DEMO_EMAILS = {
 type Name = tuple[str, str, str]
 
 ADMIN_NAMES: tuple[Name, ...] = (("Громов", "Андрей", "Викторович"),)
+DIRECTOR_NAME: Name = ("Директоров", "Денис", "Аркадьевич")
 REGISTRAR_NAMES: tuple[Name, ...] = (
     ("Регистратова", "Раиса", "Николаевна"),
     ("Кузнецова", "Ольга", "Павловна"),
 )
-# (name, specialty); the first one is the only sports doctor who issues conclusions.
+SPORTS_DOCTOR: tuple[Name, str] = (("Врачебный", "Виктор", "Сергеевич"), SPORT_MEDICINE)
+# (name, specialty); numbered from 2, as the first doctor account belongs to the sports doctor.
 DOCTORS: tuple[tuple[Name, str], ...] = (
-    (("Врачебный", "Виктор", "Сергеевич"), SPORT_MEDICINE),
     (("Лебедева", "Марина", "Игоревна"), "Терапия"),
     (("Орлов", "Дмитрий", "Алексеевич"), "Травматология и ортопедия"),
     (("Соколова", "Елена", "Борисовна"), "Неврология"),
@@ -120,7 +124,7 @@ FACULTIES = ("Институт №1", "Институт №3", "Институт
 
 
 def demo_email(role: Role, number: int) -> str:
-    """The first account of a role is `demo-<role>@...`, the others `demo-<role>-N@...` with N from 2."""
+    """The first account of a role is in `DEMO_EMAILS`, the others are `demo-<role>-N@...` with N from 2."""
     return DEMO_EMAILS[role] if number == 1 else f"demo-{role.value}-{number}@example.com"
 
 
@@ -228,8 +232,10 @@ class DemoUsers:
         admin = await self._staff(people, Role.ADMIN, 1, ADMIN_NAMES[0])
         registrars = [await self._staff(people, Role.REGISTRAR, n, name) for n, name in enumerate(REGISTRAR_NAMES, 1)]
         people.admin_id, people.registrar_id = admin.id, registrars[0].id
-        for n, (name, specialty) in enumerate(DOCTORS, 1):
-            doctor = await self._doctor(people, n, name, specialty_ids[specialty])
+        await self._staff(people, Role.DIRECTOR, 1, DIRECTOR_NAME)
+        await self._sports_doctor(people, specialty_ids[SPORTS_DOCTOR[1]])
+        for n, (name, specialty) in enumerate(DOCTORS, 2):
+            doctor = await self._doctor(people, Role.DOCTOR, n, name, specialty_ids[specialty])
             people.doctor_ids.append(doctor.id)
         coach_users = [
             (await self._coach(people, n, name, sport_ids[sport]), sport_ids[sport])
@@ -247,18 +253,25 @@ class DemoUsers:
 
         return await self._get_or_create(people, role, number, name, profile)
 
-    async def _doctor(self, people: DemoPeople, number: int, name: Name, specialty_id: int) -> User:
+    async def _sports_doctor(self, people: DemoPeople, specialty_id: int) -> None:
+        """A database seeded before the role split keeps this person under the old doctor email."""
+        if await self.users.get_by_email(DEMO_EMAILS[Role.SPORTS_DOCTOR]) is None:
+            former = await self.users.get_by_email(FORMER_SPORTS_DOCTOR_EMAIL)
+            if former is not None and former.role is Role.SPORTS_DOCTOR:
+                former.email = DEMO_EMAILS[Role.SPORTS_DOCTOR]
+        await self._doctor(people, Role.SPORTS_DOCTOR, 1, SPORTS_DOCTOR[0], specialty_id)
+
+    async def _doctor(self, people: DemoPeople, role: Role, number: int, name: Name, specialty_id: int) -> User:
         async def profile(user: User) -> None:
             await self.doctors.add(
                 DoctorProfile(
                     user_id=user.id,
                     specialty_id=specialty_id,
                     cabinet=str(100 + number),
-                    can_issue_conclusion=number == 1,  # the only sports doctor
                 )
             )
 
-        return await self._get_or_create(people, Role.DOCTOR, number, name, profile)
+        return await self._get_or_create(people, role, number, name, profile)
 
     async def _coach(self, people: DemoPeople, number: int, name: Name, sport_id: int) -> User:
         async def profile(user: User) -> None:

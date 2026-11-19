@@ -194,7 +194,7 @@ def _print_summary(result: DemoResult, *, custom_password: bool) -> None:
     shown_logins = [login for login in result.logins if login.role is not Role.ATHLETE] + athletes[:ATHLETES_SHOWN]
     for login in shown_logins:
         shown = "(from DEMO_PASSWORD)" if custom_password else login.password  # only the public default is printed
-        print(f"  {login.role.value:<10} {login.email:<34} {shown}  {'created' if login.created else 'exists'}")
+        print(f"  {login.role.value:<13} {login.email:<34} {shown}  {'created' if login.created else 'exists'}")
     if len(athletes) > ATHLETES_SHOWN:
         print(f"  ... и ещё {len(athletes) - ATHLETES_SHOWN} спортсменов (demo-athlete-N@example.com)")
     by_role = Counter(login.role.value for login in result.logins)

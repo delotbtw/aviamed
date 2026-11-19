@@ -22,6 +22,8 @@ ROLE_LABELS = {
     Role.ADMIN: "Администратор",
     Role.REGISTRAR: "Регистратура",
     Role.DOCTOR: "Врач",
+    Role.SPORTS_DOCTOR: "Спортивный врач",
+    Role.DIRECTOR: "Директор",
     Role.COACH: "Тренер",
     Role.ATHLETE: "Спортсмен",
 }

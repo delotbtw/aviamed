@@ -25,16 +25,14 @@
       </div>
     </fieldset>
     {# Fieldsets of a role that is not selected are hidden and disabled on the server too, so nothing extra is submitted without script. #}
-    <fieldset{% if selected_role != 'doctor' %} hidden disabled{% endif %} :hidden="role !== 'doctor'" :disabled="role !== 'doctor'">
+    <fieldset{% if selected_role not in ('doctor', 'sports_doctor') %} hidden disabled{% endif %} :hidden="role !== 'doctor' && role !== 'sports_doctor'" :disabled="role !== 'doctor' && role !== 'sports_doctor'">
       <legend>Профиль врача</legend>
       <div class="form-grid">
         {{ select("specialty_id", "Специальность", specialties, values, errors, empty="Выберите") }}
         {{ field("cabinet", "Кабинет", values, errors) }}
       </div>
-      <label class="check"><input type="checkbox" name="can_issue_conclusion" value="true" {% if values.get('can_issue_conclusion') %}checked{% endif %}>
-        Может выдавать заключение о допуске</label>
     </fieldset>
-    <fieldset{% if selected_role not in ('registrar', 'admin') %} hidden disabled{% endif %} :hidden="role !== 'registrar' && role !== 'admin'" :disabled="role !== 'registrar' && role !== 'admin'">
+    <fieldset{% if selected_role not in ('registrar', 'director', 'admin') %} hidden disabled{% endif %} :hidden="role !== 'registrar' && role !== 'director' && role !== 'admin'" :disabled="role !== 'registrar' && role !== 'director' && role !== 'admin'">
       <legend>Профиль сотрудника</legend>
       <div class="form-grid">
         {{ field("position", "Должность", values, errors) }}

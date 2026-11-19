@@ -8,32 +8,35 @@ from tests.helpers import STRONG_PASSWORD, staff_payload
 URL = "/users"
 
 
-async def test_D1_admin_creates_doctor_with_conclusion_flag(client, admin, specialty, sql):
-    payload = staff_payload("doctor", specialty_id=specialty, cabinet="214", can_issue_conclusion=True)
+@pytest.mark.parametrize("role", ["doctor", "sports_doctor"])
+async def test_D1_admin_creates_doctor_and_sports_doctor(client, admin, specialty, sql, role):
+    payload = staff_payload(role, specialty_id=specialty, cabinet="214")
 
     resp = await client.post(URL, json=payload, headers=admin.headers)
 
     assert resp.status_code == 201
     body = resp.json()
-    assert body["role"] == "doctor" and body["is_active"] is True and body["email"] == payload["email"]
+    assert body["role"] == role and body["is_active"] is True and body["email"] == payload["email"]
     assert "password" not in body and "password_hash" not in body
     assert STRONG_PASSWORD not in resp.text
     [prof] = await sql("SELECT * FROM doctor_profiles WHERE user_id = :u", u=body["id"])
-    assert prof["can_issue_conclusion"] is True and prof["specialty_id"] == specialty and prof["cabinet"] == "214"
-    [user] = await sql("SELECT password_hash FROM users WHERE id = :u", u=body["id"])
+    assert prof["specialty_id"] == specialty and prof["cabinet"] == "214"
+    [user] = await sql("SELECT role, password_hash FROM users WHERE id = :u", u=body["id"])
+    assert user["role"] == role
     assert user["password_hash"].startswith("$argon2")
     assert STRONG_PASSWORD not in user["password_hash"]
 
 
-async def test_D2_conclusion_flag_defaults_to_false(client, admin, specialty, sql):
-    resp = await client.post(URL, json=staff_payload("doctor", specialty_id=specialty), headers=admin.headers)
+async def test_D2_removed_conclusion_flag_is_422(client, admin, specialty, sql):
+    payload = staff_payload("doctor", specialty_id=specialty, can_issue_conclusion=True)
 
-    assert resp.status_code == 201
-    [prof] = await sql("SELECT can_issue_conclusion FROM doctor_profiles WHERE user_id = :u", u=resp.json()["id"])
-    assert prof["can_issue_conclusion"] is False
+    resp = await client.post(URL, json=payload, headers=admin.headers)
+
+    assert resp.status_code == 422
+    assert await sql("SELECT id FROM users WHERE email = 'new-doctor@example.com'") == []
 
 
-@pytest.mark.parametrize("role", ["registrar", "admin"])
+@pytest.mark.parametrize("role", ["registrar", "director", "admin"])
 @pytest.mark.parametrize("extra", [{"position": "Старший", "workplace": "Каб. 1"}, {}], ids=["with_profile", "bare"])
 async def test_D3_registrar_and_admin_get_staff_profile(client, admin, sql, role, extra):
     resp = await client.post(URL, json=staff_payload(role, **extra), headers=admin.headers)
@@ -67,6 +70,13 @@ async def test_D4_doctor_without_specialty_is_422(client, admin, sql):
     assert await sql("SELECT id FROM users WHERE email = 'new-doctor@example.com'") == []
 
 
+async def test_D4_sports_doctor_without_specialty_is_422(client, admin, sql):
+    resp = await client.post(URL, json=staff_payload("sports_doctor"), headers=admin.headers)
+
+    assert resp.status_code == 422
+    assert await sql("SELECT id FROM users WHERE email = 'new-sports_doctor@example.com'") == []
+
+
 async def test_D4_unknown_specialty_is_422_and_rolls_back(client, admin, sql):
     resp = await client.post(URL, json=staff_payload("doctor", specialty_id=99999), headers=admin.headers)
 
@@ -92,7 +102,8 @@ async def test_D5_athlete_role_is_422(client, admin, sql):
     ("role", "foreign"),
     [
         ("registrar", {"specialty_id": 1}),
-        ("registrar", {"can_issue_conclusion": True}),
+        ("director", {"specialty_id": 1}),
+        ("sports_doctor", {"position": "Врач"}),
         ("admin", {"sport_id": 1}),
         ("coach", {"specialty_id": 1}),
         ("coach", {"position": "Тренер"}),
@@ -113,7 +124,7 @@ async def test_D6_duplicate_email_is_409_also_in_other_case(client, admin, docto
     assert row["n"] == 1
 
 
-@pytest.mark.parametrize("actor_role", [Role.REGISTRAR, Role.DOCTOR, Role.ATHLETE, Role.COACH])
+@pytest.mark.parametrize("actor_role", [r for r in Role if r is not Role.ADMIN])
 async def test_D7_non_admin_is_403(client, users_by_role, actor_role, sql):
     resp = await client.post(URL, json=staff_payload("registrar"), headers=users_by_role[actor_role].headers)
 

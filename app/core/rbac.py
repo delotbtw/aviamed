@@ -11,6 +11,8 @@ class Role(StrEnum):
     ADMIN = "admin"
     REGISTRAR = "registrar"
     DOCTOR = "doctor"
+    SPORTS_DOCTOR = "sports_doctor"
+    DIRECTOR = "director"
     ATHLETE = "athlete"
     COACH = "coach"
 
@@ -21,8 +23,7 @@ class Scope(StrEnum):
     READ = "read"  # "чтение": view only
     PROXY = "proxy"  # registrar acts on behalf of an athlete
     WARDS = "wards"  # coach: assigned athletes only
-    CONCLUDER = "concluder"  # doctor with can_issue_conclusion
-    PARTICIPATING = "participating"  # doctor: cases where participates (sports doctor: all)
+    PARTICIPATING = "participating"  # doctor: cases where participates
     OWN_SPECIALTY = "own_specialty"  # doctor: own specialty only
     ISSUED = "issued"  # doctor: only conclusions issued by them
 
@@ -50,6 +51,11 @@ class Action(StrEnum):
     CONCLUSION_PDF = "conclusion_pdf"
     AUDIT_VIEW = "audit_view"
     ADMIN_PANEL = "admin_panel"
+    ATHLETE_CARD_VIEW = "athlete_card_view"
+    ATHLETE_CARD_EDIT = "athlete_card_edit"
+    ATHLETE_APPROVE = "athlete_approve"
+    APPLICATION_PRINT = "application_print"
+    ROSTER_MANAGE = "roster_manage"
 
 
 F, OWN, R = Scope.FULL, Scope.OWN, Scope.READ
@@ -59,8 +65,24 @@ PERMISSIONS: dict[Action, dict[Role, Scope]] = {
     Action.USER_CREATE: {Role.ADMIN: F},
     Action.USER_DEACTIVATE: {Role.ADMIN: F},
     Action.ATHLETE_REGISTER: {Role.ADMIN: F, Role.REGISTRAR: F},
-    Action.PROFILE_EDIT: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: F, Role.ATHLETE: OWN, Role.COACH: F},
-    Action.REFERENCE_READ: {Role.ADMIN: F, Role.REGISTRAR: R, Role.DOCTOR: R, Role.ATHLETE: R, Role.COACH: R},
+    Action.PROFILE_EDIT: {
+        Role.ADMIN: F,
+        Role.REGISTRAR: F,
+        Role.DOCTOR: F,
+        Role.SPORTS_DOCTOR: F,
+        Role.DIRECTOR: F,
+        Role.ATHLETE: OWN,
+        Role.COACH: F,
+    },
+    Action.REFERENCE_READ: {
+        Role.ADMIN: F,
+        Role.REGISTRAR: R,
+        Role.DOCTOR: R,
+        Role.SPORTS_DOCTOR: R,
+        Role.DIRECTOR: R,
+        Role.ATHLETE: R,
+        Role.COACH: R,
+    },
     Action.REFERENCE_WRITE: {Role.ADMIN: F},
     Action.SLOT_CREATE: {Role.ADMIN: F, Role.REGISTRAR: F},
     Action.SLOT_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: OWN},
@@ -70,20 +92,31 @@ PERMISSIONS: dict[Action, dict[Role, Scope]] = {
     Action.APPOINTMENT_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.ATHLETE: OWN},
     Action.CASE_OPEN: {Role.ADMIN: F, Role.REGISTRAR: F},
     Action.ARRIVAL_MARK: {Role.REGISTRAR: F},
-    Action.EXAM_RESULT_WRITE: {Role.DOCTOR: Scope.OWN_SPECIALTY},
-    Action.STRESS_TEST_WRITE: {Role.DOCTOR: F},
-    Action.CONCLUSION_ISSUE: {Role.DOCTOR: Scope.CONCLUDER},
-    Action.EXAM_RESULT_VIEW: {Role.DOCTOR: Scope.PARTICIPATING, Role.ATHLETE: OWN},
+    Action.EXAM_RESULT_WRITE: {Role.DOCTOR: Scope.OWN_SPECIALTY, Role.SPORTS_DOCTOR: Scope.OWN_SPECIALTY},
+    Action.STRESS_TEST_WRITE: {Role.DOCTOR: F, Role.SPORTS_DOCTOR: F},
+    Action.CONCLUSION_ISSUE: {Role.SPORTS_DOCTOR: F},
+    Action.EXAM_RESULT_VIEW: {Role.DOCTOR: Scope.PARTICIPATING, Role.SPORTS_DOCTOR: F, Role.ATHLETE: OWN},
     Action.CLEARANCE_STATUS_VIEW: {
         Role.ADMIN: F,
         Role.REGISTRAR: F,
         Role.DOCTOR: F,
+        Role.SPORTS_DOCTOR: F,
         Role.ATHLETE: OWN,
         Role.COACH: Scope.WARDS,
     },
-    Action.CONCLUSION_PDF: {Role.REGISTRAR: F, Role.DOCTOR: Scope.ISSUED, Role.ATHLETE: OWN},
+    Action.CONCLUSION_PDF: {
+        Role.REGISTRAR: F,
+        Role.DOCTOR: Scope.ISSUED,
+        Role.SPORTS_DOCTOR: Scope.ISSUED,
+        Role.ATHLETE: OWN,
+    },
     Action.AUDIT_VIEW: {Role.ADMIN: F},
     Action.ADMIN_PANEL: {Role.ADMIN: F},
+    Action.ATHLETE_CARD_VIEW: {Role.ADMIN: R, Role.REGISTRAR: F, Role.ATHLETE: OWN},
+    Action.ATHLETE_CARD_EDIT: {Role.REGISTRAR: F},
+    Action.ATHLETE_APPROVE: {Role.REGISTRAR: F},
+    Action.APPLICATION_PRINT: {Role.REGISTRAR: F, Role.ATHLETE: OWN},
+    Action.ROSTER_MANAGE: {Role.COACH: OWN},
 }
 
 

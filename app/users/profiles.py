@@ -29,7 +29,6 @@ class DoctorProfileCreator:
                 user_id=user.id,
                 specialty_id=data.specialty_id,
                 cabinet=data.cabinet,
-                can_issue_conclusion=data.can_issue_conclusion,
             )
         )
 
@@ -47,7 +46,7 @@ class CoachProfileCreator:
 
 
 class StaffProfileCreator:
-    """Registrar and admin."""
+    """Registrar, director and admin."""
 
     def __init__(self, staff: StaffProfileRepository) -> None:
         self.staff = staff
