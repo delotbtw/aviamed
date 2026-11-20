@@ -17,6 +17,8 @@ LABELS = {  # in display order
     Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, REGISTER, CREATE_USER],
     Role.DOCTOR: ["Свободные слоты", "Моё расписание"],
     Role.COACH: [],
+    Role.SPORTS_DOCTOR: [],
+    Role.DIRECTOR: [],
 }
 
 

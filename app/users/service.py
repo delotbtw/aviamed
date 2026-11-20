@@ -2,6 +2,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.audit.service import AuditService
 from app.auth.tokens import TokenService
+from app.core.crypto import identity_fingerprint
 from app.core.exceptions import Conflict, NotFound, PermissionDenied
 from app.core.rbac import Action, Role, Scope, scope_for
 from app.core.uow import UnitOfWork
@@ -124,6 +125,7 @@ class AthleteRegistrationService:
             AthleteProfile(
                 user_id=user.id,
                 birth_date=data.birth_date,
+                identity_hash=identity_fingerprint(data.last_name, data.first_name, data.middle_name, data.birth_date),
                 sex=data.sex,
                 faculty=data.faculty,
                 study_group=data.study_group,

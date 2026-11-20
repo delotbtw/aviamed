@@ -54,8 +54,8 @@ class AdminAuth(AuthenticationBackend):
 
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.email, User.role, User.last_name, User.is_active]
-    column_details_exclude_list = [User.password_hash]
-    form_excluded_columns = [User.password_hash]  # TODO: password change goes through the service
+    column_details_exclude_list = [User.password_hash, User.phone]
+    form_excluded_columns = [User.password_hash, User.phone]  # TODO: password change goes through the service
     can_delete = False  # users are deactivated, not deleted
 
 
@@ -87,10 +87,34 @@ class MedicalCaseAdmin(_ReadOnly, ModelView, model=MedicalCase):
 
 class ExaminationAdmin(_ReadOnly, ModelView, model=Examination):
     column_list = [Examination.id, Examination.case_id, Examination.status]
+    # Service fields only: the medical data must not be decrypted here.
+    column_details_list = [
+        Examination.id,
+        Examination.case_id,
+        Examination.exam_type_id,
+        Examination.doctor_id,
+        Examination.appointment_id,
+        Examination.status,
+        Examination.performed_at,
+        Examination.created_at,
+        Examination.updated_at,
+    ]
+    can_export = False
 
 
 class ConclusionAdmin(_ReadOnly, ModelView, model=Conclusion):
     column_list = [Conclusion.id, Conclusion.number, Conclusion.case_id]
+    column_details_list = [
+        Conclusion.id,
+        Conclusion.number,
+        Conclusion.case_id,
+        Conclusion.doctor_id,
+        Conclusion.issued_at,
+        Conclusion.valid_until,
+        Conclusion.created_at,
+        Conclusion.updated_at,
+    ]
+    can_export = False
 
 
 class AuditLogAdmin(_ReadOnly, ModelView, model=AuditLog):

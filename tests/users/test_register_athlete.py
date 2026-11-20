@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pytest
 
 from app.core.rbac import Role
+from app.models.user import AthleteProfile
 from app.repositories.user import AthleteProfileRepository
 from tests.helpers import STRONG_PASSWORD, athlete_payload, tomorrow
 
@@ -19,7 +20,7 @@ async def counts(sql) -> tuple[int, int, int]:
     return tuple(out)
 
 
-async def test_E1_registrar_registers_athlete_with_profile_and_consent(client, registrar, coach, sport, sql):
+async def test_E1_registrar_registers_athlete_with_profile_and_consent(client, registrar, coach, sport, sql, db):
     payload = athlete_payload(sport_id=sport, coach_id=coach.id, consent_paper_number="PD-77")
 
     resp = await client.post(URL, json=payload, headers=registrar.headers)
@@ -28,8 +29,8 @@ async def test_E1_registrar_registers_athlete_with_profile_and_consent(client, r
     body = resp.json()
     assert body["role"] == "athlete" and body["is_active"] is True
     assert "password" not in body and "password_hash" not in body
-    [prof] = await sql("SELECT * FROM athlete_profiles WHERE user_id = :u", u=body["id"])
-    assert (str(prof["birth_date"]), prof["sex"], prof["sport_id"], prof["coach_id"]) == (
+    prof = await db.get(AthleteProfile, body["id"])
+    assert (str(prof.birth_date), prof.sex, prof.sport_id, prof.coach_id) == (
         "2004-03-12",
         "male",
         sport,

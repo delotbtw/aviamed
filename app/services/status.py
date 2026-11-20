@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Literal, Protocol
 
 from app.core.rbac import Role
-from app.models.enums import AppointmentStatus, CaseStatus, ExamStatus, SlotStatus
+from app.models.enums import AppointmentStatus, ApprovalStatus, CaseStatus, ExamStatus, SlotStatus
 from app.models.system import StatusHistory
 from app.repositories.system import StatusHistoryRepository
 
@@ -47,6 +47,12 @@ SLOT_TRANSITIONS: Transitions[SlotStatus] = {
 
 EXAM_TRANSITIONS: Transitions[ExamStatus] = {
     (ExamStatus.PENDING, ExamStatus.DONE): _DOCTORS,
+}
+
+
+# SYSTEM: the athlete is found on a coach's list. There is no way back.
+APPROVAL_TRANSITIONS: Transitions[ApprovalStatus] = {
+    (ApprovalStatus.PENDING, ApprovalStatus.APPROVED): frozenset({SYSTEM, Role.REGISTRAR}),
 }
 
 

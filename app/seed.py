@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date
 
 from app.core.clock import Clock
+from app.core.crypto import identity_fingerprint
 from app.core.local_time import LocalCalendar
 from app.core.rbac import Role
 from app.core.security import PasswordHasher
@@ -283,10 +284,12 @@ class DemoUsers:
         name, sex = athlete_name(index)
 
         async def profile(user: User) -> None:
+            birth_date = date(2002 + index % 5, 1 + index % 12, 1 + (index * 7) % 28)
             await self.athletes.add(
                 AthleteProfile(
                     user_id=user.id,
-                    birth_date=date(2002 + index % 5, 1 + index % 12, 1 + (index * 7) % 28),
+                    birth_date=birth_date,
+                    identity_hash=identity_fingerprint(*name, birth_date),
                     sex=sex,
                     faculty=FACULTIES[index % len(FACULTIES)],
                     study_group=f"М{1 + index % 8}О-{101 + index % 4}Б-{22 + index % 3}",

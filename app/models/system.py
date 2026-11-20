@@ -1,16 +1,18 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, ForeignKey, Index, String, Text, func, text
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, String, Text, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import AuthorshipMixin, Base, IdMixin, TimestampMixin
+from app.models.types import Encrypted, str_codec
 
 
 class Consent(IdMixin, TimestampMixin, AuthorshipMixin, Base):
-    """Paper consent registry: only number and dates, no scans (docs/08)."""
+    """Consent registry: paper number and date and/or the online acceptance, no scans (docs/08)."""
 
     __tablename__ = "consents"
     __table_args__ = (
+        CheckConstraint("(paper_number IS NULL) = (signed_at IS NULL)", name="paper_number_with_signed_at"),
         # One active paper consent number per consent type (revoked consents free the number).
         Index(
             "uq_consents_type_paper_number_active",
@@ -23,9 +25,12 @@ class Consent(IdMixin, TimestampMixin, AuthorshipMixin, Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     consent_type: Mapped[str] = mapped_column(String(64))
-    paper_number: Mapped[str] = mapped_column(String(64))
-    signed_at: Mapped[date] = mapped_column(Date)
+    paper_number: Mapped[str | None] = mapped_column(String(64))
+    signed_at: Mapped[date | None] = mapped_column(Date)
     revoked_at: Mapped[date | None] = mapped_column(Date)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    text_version: Mapped[str | None] = mapped_column(String(32))
+    representative_name: Mapped[str | None] = mapped_column(Encrypted("consents.representative_name", str_codec))
 
 
 class StatusHistory(IdMixin, Base):

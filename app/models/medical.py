@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
@@ -6,16 +7,14 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
-    Numeric,
-    SmallInteger,
     String,
-    Text,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import AuthorshipMixin, Base, IdMixin, TimestampMixin, enum_col
 from app.models.enums import CaseStatus, Decision, ExamResult, ExamStatus, StressProtocol
+from app.models.types import Encrypted, decimal_codec, enum_codec, int_codec, str_codec
 
 
 class MedicalCase(IdMixin, TimestampMixin, AuthorshipMixin, Base):
@@ -54,8 +53,8 @@ class Examination(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     doctor_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id", ondelete="RESTRICT"))
     status: Mapped[ExamStatus] = mapped_column(enum_col(ExamStatus, "exam_status"), default=ExamStatus.PENDING)
-    result: Mapped[ExamResult | None] = mapped_column(enum_col(ExamResult, "exam_result"))
-    findings: Mapped[str | None] = mapped_column(Text)
+    result: Mapped[ExamResult | None] = mapped_column(Encrypted("examinations.result", enum_codec(ExamResult)))
+    findings: Mapped[str | None] = mapped_column(Encrypted("examinations.findings", str_codec))
     performed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -64,19 +63,19 @@ class StressTest(IdMixin, TimestampMixin, AuthorshipMixin, Base):
 
     examination_id: Mapped[int] = mapped_column(ForeignKey("examinations.id", ondelete="RESTRICT"), unique=True)
     protocol: Mapped[StressProtocol] = mapped_column(enum_col(StressProtocol, "stress_protocol"))
-    hr_rest: Mapped[int | None] = mapped_column(SmallInteger)
-    hr_peak: Mapped[int | None] = mapped_column(SmallInteger)
-    hr_rec_1m: Mapped[int | None] = mapped_column(SmallInteger)
-    hr_rec_3m: Mapped[int | None] = mapped_column(SmallInteger)
-    bp_before: Mapped[str | None] = mapped_column(String(16))
-    bp_after: Mapped[str | None] = mapped_column(String(16))
-    spo2_min: Mapped[int | None] = mapped_column(SmallInteger)
-    power_w: Mapped[int | None] = mapped_column(SmallInteger)
-    duration_s: Mapped[int | None]
-    pwc170: Mapped[float | None] = mapped_column(Numeric(7, 2))
-    borg_score: Mapped[int | None] = mapped_column(SmallInteger)
-    ecg_note: Mapped[str | None] = mapped_column(Text)
-    vo2max: Mapped[float | None] = mapped_column(Numeric(5, 1))
+    hr_rest: Mapped[int | None] = mapped_column(Encrypted("stress_tests.hr_rest", int_codec))
+    hr_peak: Mapped[int | None] = mapped_column(Encrypted("stress_tests.hr_peak", int_codec))
+    hr_rec_1m: Mapped[int | None] = mapped_column(Encrypted("stress_tests.hr_rec_1m", int_codec))
+    hr_rec_3m: Mapped[int | None] = mapped_column(Encrypted("stress_tests.hr_rec_3m", int_codec))
+    bp_before: Mapped[str | None] = mapped_column(Encrypted("stress_tests.bp_before", str_codec))
+    bp_after: Mapped[str | None] = mapped_column(Encrypted("stress_tests.bp_after", str_codec))
+    spo2_min: Mapped[int | None] = mapped_column(Encrypted("stress_tests.spo2_min", int_codec))
+    power_w: Mapped[int | None] = mapped_column(Encrypted("stress_tests.power_w", int_codec))
+    duration_s: Mapped[int | None] = mapped_column(Encrypted("stress_tests.duration_s", int_codec))
+    pwc170: Mapped[Decimal | None] = mapped_column(Encrypted("stress_tests.pwc170", decimal_codec))
+    borg_score: Mapped[int | None] = mapped_column(Encrypted("stress_tests.borg_score", int_codec))
+    ecg_note: Mapped[str | None] = mapped_column(Encrypted("stress_tests.ecg_note", str_codec))
+    vo2max: Mapped[Decimal | None] = mapped_column(Encrypted("stress_tests.vo2max", decimal_codec))
 
 
 class Conclusion(IdMixin, TimestampMixin, AuthorshipMixin, Base):
@@ -94,7 +93,7 @@ class Conclusion(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     event_name: Mapped[str | None] = mapped_column(String(255))
     sport_discipline: Mapped[str | None] = mapped_column(String(255))
     has_restrictions: Mapped[bool] = mapped_column(Boolean, default=False)
-    restrictions_term: Mapped[str | None] = mapped_column(String(128))
-    restrictions: Mapped[str | None] = mapped_column(Text)
+    restrictions_term: Mapped[str | None] = mapped_column(Encrypted("conclusions.restrictions_term", str_codec))
+    restrictions: Mapped[str | None] = mapped_column(Encrypted("conclusions.restrictions", str_codec))
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     valid_until: Mapped[date] = mapped_column(Date)

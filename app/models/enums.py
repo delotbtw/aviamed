@@ -45,6 +45,11 @@ class SlotStatus(StrEnum):
     CLOSED = "closed"
 
 
+class ApprovalStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+
+
 class ExamStatus(StrEnum):
     PENDING = "pending"
     DONE = "done"

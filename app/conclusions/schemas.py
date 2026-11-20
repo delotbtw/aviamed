@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.enums import CaseStatus, Decision
 
@@ -15,7 +15,7 @@ class ConclusionCreate(BaseModel):
     event_name: str | None = None
     sport_discipline: str | None = None
     has_restrictions: bool = False
-    restrictions_term: str | None = None
+    restrictions_term: str | None = Field(default=None, max_length=128)
     restrictions: str | None = None
 
 

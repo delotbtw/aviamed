@@ -4,9 +4,10 @@ import re
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.core.rbac import Action, Role, roles_for
-from app.models.user import User
+from app.models.user import AthleteProfile, User
 from app.web.nav import nav_links
 
 MATRIX = (Path(__file__).resolve().parents[2] / "docs" / "03-matrix.md").read_text()
@@ -92,15 +93,16 @@ async def submit_athlete(client, users_by_role, web_session, **overrides):
     return await client.post("/cabinet/athletes/new", data=data)
 
 
-async def test_athlete_form_accepts_russian_dates(client, users_by_role, web_session, sql):
+async def test_athlete_form_accepts_russian_dates(client, users_by_role, web_session, db):
     resp = await submit_athlete(client, users_by_role, web_session, birth_date="12.03.2004")
 
     assert resp.status_code == 200 and "Создан" in resp.text
-    rows = await sql(
-        "SELECT a.birth_date FROM athlete_profiles a JOIN users u ON u.id = a.user_id WHERE u.email = :email",
-        email=athlete_payload()["email"],
+    birth_date = await db.scalar(
+        select(AthleteProfile.birth_date)
+        .join(User, User.id == AthleteProfile.user_id)
+        .where(User.email == athlete_payload()["email"])
     )
-    assert rows[0]["birth_date"] == date(2004, 3, 12)
+    assert birth_date == date(2004, 3, 12)
 
 
 @pytest.mark.parametrize(
