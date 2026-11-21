@@ -15,6 +15,7 @@ TOO_MANY_ACTIVE = "Too many active appointments"
 INVALID_APPOINTMENT_STATUS = "Invalid appointment status"
 NOT_DUE_TODAY = "Appointment is not due today"
 CASE_CHANGED = "Case was changed concurrently, repeat the request"
+ATHLETE_NOT_APPROVED = "Запись откроется после подтверждения спортсмена регистратурой"
 
 
 class SlotTaken(Conflict):
@@ -39,3 +40,9 @@ class AppointmentConflict(Conflict):
     """The appointment (or the athlete's other appointments) does not allow the action."""
 
     default_message = "Appointment conflict"
+
+
+class AthleteNotApproved(Conflict):
+    """The athlete's registration is still pending: nobody can book for them."""
+
+    default_message = ATHLETE_NOT_APPROVED

@@ -3,7 +3,8 @@ from datetime import timedelta
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import InvalidInput
-from app.models.enums import CaseStatus, SlotStatus
+from app.core.rbac import Role
+from app.models.enums import ApprovalStatus, CaseStatus, SlotStatus
 from app.models.schedule import Slot
 from app.repositories.medical import MedicalCaseRepository
 from app.repositories.schedule import AppointmentRepository
@@ -16,6 +17,7 @@ from app.schedule.exceptions import (
     SLOT_TOO_FAR,
     TOO_MANY_ACTIVE,
     AppointmentConflict,
+    AthleteNotApproved,
     SlotTaken,
     SlotUnavailable,
 )
@@ -50,8 +52,13 @@ class BookingPolicy:
             raise SlotUnavailable(SLOT_STARTED)
         if slot.start_at > now + timedelta(days=self.settings.schedule_horizon_days):
             raise SlotUnavailable(SLOT_TOO_FAR)
-        if not await self.users.is_active(slot.doctor_id):
+        if not await self.users.is_active(slot.doctor_id) or not await self.users.has_role(slot.doctor_id, Role.DOCTOR):
             raise SlotUnavailable(DOCTOR_NOT_ACTIVE)
+
+    async def check_approved(self, athlete_id: int) -> None:
+        """Run under the athlete's row lock: the approval takes the same lock."""
+        if await self.users.approval_status(athlete_id) is not ApprovalStatus.APPROVED:
+            raise AthleteNotApproved
 
     async def check_case(self, case_id: int, athlete_id: int) -> None:
         """Locks the case row (the last lock in the order) and checks it is an open case of this athlete."""

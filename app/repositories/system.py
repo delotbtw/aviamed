@@ -1,9 +1,13 @@
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
+from app.core.exceptions import Conflict
 from app.models.system import AuditLog, Consent, RefreshToken, StatusHistory
-from app.repositories.base import BaseRepository
+from app.repositories.base import BaseRepository, violated_constraint
+
+CONSENT_NUMBER_CONSTRAINT = "uq_consents_type_paper_number_active"
 
 
 class ConsentRepository(BaseRepository[Consent]):
@@ -16,6 +20,24 @@ class ConsentRepository(BaseRepository[Consent]):
             Consent.revoked_at.is_(None),
         )
         return await self.session.scalar(stmt.limit(1)) is not None
+
+    async def active_for(self, user_id: int, consent_type: str) -> Consent | None:
+        stmt = (
+            select(Consent)
+            .where(Consent.user_id == user_id, Consent.consent_type == consent_type, Consent.revoked_at.is_(None))
+            .order_by(Consent.id.desc())
+            .limit(1)
+        )
+        return await self.session.scalar(stmt)
+
+    async def save(self, consent: Consent) -> Consent:
+        """Insert or update; a paper number taken concurrently is a Conflict (the caller rolls back)."""
+        try:
+            return await self.add(consent)
+        except IntegrityError as e:
+            if violated_constraint(e) != CONSENT_NUMBER_CONSTRAINT:
+                raise
+            raise Conflict("Consent paper number is already used") from None
 
 
 class StatusHistoryRepository(BaseRepository[StatusHistory]):

@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     login_window_s: int = 900
     login_max_attempts_ip: int = 20
 
+    # Per-IP limits of public actions; students behind one Wi-Fi share an address.
+    public_limit_window_s: int = Field(900, ge=1)
+    register_max_attempts_ip: int = Field(20, ge=1)
+    mai_demo_max_attempts_ip: int = Field(60, ge=1)
+
     # Schedule: storage is UTC, display and input use `schedule_timezone`.
     schedule_timezone: str = "Europe/Moscow"
     schedule_horizon_days: int = Field(60, ge=1)

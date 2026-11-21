@@ -12,7 +12,14 @@ from app.models.user import User
 from app.repositories.schedule import SlotRepository
 from app.repositories.user import UserRepository
 from app.schedule.access import require_slot_manager, slot_owner_id
-from app.schedule.exceptions import SLOT_BOOKED, SLOT_STARTED, SLOTS_OVERLAP, SlotOverlap, SlotUnavailable
+from app.schedule.exceptions import (
+    DOCTOR_NOT_ACTIVE,
+    SLOT_BOOKED,
+    SLOT_STARTED,
+    SLOTS_OVERLAP,
+    SlotOverlap,
+    SlotUnavailable,
+)
 from app.schedule.planning import Interval, SlotPlanner
 from app.schedule.schemas import SlotBatchCreate, SlotCreate
 from app.services.status import SLOT_TRANSITIONS, StatusChanger
@@ -77,6 +84,8 @@ class SlotService:
             raise SlotUnavailable(SLOT_BOOKED)
         if slot.start_at <= self.clock.now():
             raise SlotUnavailable(SLOT_STARTED)
+        if not await self.users.has_role(slot.doctor_id, Role.DOCTOR):
+            raise SlotUnavailable(DOCTOR_NOT_ACTIVE)
         await self._move(slot, SlotStatus.FREE, "slot_reopen", actor, ip)
 
     # ------------------------------------------------------------------ internals

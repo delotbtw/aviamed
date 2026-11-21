@@ -52,6 +52,7 @@ class BookingService:
         athlete = await self.users.get_for_update(athlete_id)  # serializes bookings of one athlete
         if athlete is None or athlete.role is not Role.ATHLETE or not athlete.is_active:
             raise InvalidInput("athlete_id must point at an active athlete")
+        await self.policy.check_approved(athlete_id)
         slot = await self.slots.get_locked(data.slot_id)
         if slot is None:
             raise NotFound("Slot not found")

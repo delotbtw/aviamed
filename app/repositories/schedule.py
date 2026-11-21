@@ -200,7 +200,11 @@ class ScheduleReadRepository:
             .join(DoctorProfile, DoctorProfile.user_id == Slot.doctor_id)
             .join(Specialty, Specialty.id == DoctorProfile.specialty_id)
             # Rendered as a literal so that the planner can match the partial index ix_slots_free_start_at.
-            .where(Slot.status == literal(SlotStatus.FREE.value, literal_execute=True), doctor.is_active.is_(True))
+            .where(
+                Slot.status == literal(SlotStatus.FREE.value, literal_execute=True),
+                doctor.is_active.is_(True),
+                doctor.role == Role.DOCTOR,
+            )
         )
         stmt = self._filter_slots(stmt, c).order_by(Slot.start_at, Slot.id).limit(limit).offset(offset)
         return list((await self.session.execute(stmt)).all())

@@ -1,16 +1,49 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.core.rbac import Role
 from app.core.validators import Name, NormalizedEmail, Phone, StrictModel, check_password_policy
-from app.models.enums import Sex, TrainingStage
+from app.models.enums import ApprovalStatus, Sex, TrainingStage
 
 MAX_AGE_YEARS = 120
 
 PaperNumber = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+BranchName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+CodeText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+Course = Annotated[int, Field(ge=1, le=6)]
+
+
+def _birth_date_range(v: date) -> date:
+    today = date.today()
+    if v > today:
+        raise ValueError("birth_date must not be in the future")
+    if v.year < today.year - MAX_AGE_YEARS or (
+        v.year == today.year - MAX_AGE_YEARS and (v.month, v.day) < (today.month, today.day)
+    ):
+        raise ValueError(f"birth_date must not be older than {MAX_AGE_YEARS} years")
+    return v
+
+
+def _not_future(v: date) -> date:
+    if v > date.today():
+        raise ValueError("consent_signed_at must not be in the future")
+    return v
+
+
+BirthDate = Annotated[date, AfterValidator(_birth_date_range)]
+PastDate = Annotated[date, AfterValidator(_not_future)]
 
 
 class UserRead(BaseModel):
@@ -83,35 +116,142 @@ class UserCreate(_NewAccount):
 class AthleteRegister(_NewAccount):
     """Registration by registrar at a personal visit, incl. paper consent number."""
 
-    birth_date: date
+    birth_date: BirthDate
     sex: Sex
     sport_id: int | None = None
     coach_id: int | None = None
     faculty: ShortText | None = None
-    study_group: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)] | None = None
+    study_group: CodeText | None = None
     training_stage: TrainingStage | None = None
-    registry_number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)] | None = None
+    registry_number: CodeText | None = None
     consent_paper_number: PaperNumber
-    consent_signed_at: date
+    consent_signed_at: PastDate
 
-    @field_validator("birth_date")
+
+class AthleteExternalRegistration(StrictModel):
+    """Self-registration when names, birth date, email and studies come from the external account."""
+
+    sex: Sex
+    sport_id: int | None = None
+    phone: Phone | None = None
+    branch: BranchName | None = None
+    lab_code: CodeText | None = None
+    consent: bool = False
+    representative_name: ShortText | None = None
+
+
+class AthleteSelfRegistration(AthleteExternalRegistration):
+    """Self-registration by the public form."""
+
+    email: NormalizedEmail
+    password: str
+    last_name: Name
+    first_name: Name
+    middle_name: Name | None = None
+    birth_date: BirthDate
+    faculty: ShortText | None = None
+    course: Course | None = None
+    study_group: CodeText | None = None
+
+    @model_validator(mode="after")
+    def _password_policy(self) -> Self:
+        check_password_policy(self.password, self.email)
+        return self
+
+
+class AthletesQuery(BaseModel):
+    search: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+    pending_only: bool = False
+    limit: Annotated[int, Field(ge=1, le=200)] = 50
+    offset: Annotated[int, Field(ge=0, le=1_000_000)] = 0
+
+
+class AthleteCardUpdate(StrictModel):
+    """Only the fields that are sent are changed. The two consent fields go together."""
+
+    last_name: Name | None = None
+    first_name: Name | None = None
+    middle_name: Name | None = None
+    phone: Phone | None = None
+    birth_date: BirthDate | None = None
+    sex: Sex | None = None
+    sport_id: int | None = None
+    faculty: ShortText | None = None
+    branch: BranchName | None = None
+    course: Course | None = None
+    study_group: CodeText | None = None
+    training_stage: TrainingStage | None = None
+    registry_number: CodeText | None = None
+    lab_code: CodeText | None = None
+    health_group: Annotated[int, Field(ge=1, le=4)] | None = None
+    consent_paper_number: PaperNumber | None = None
+    consent_signed_at: PastDate | None = None
+
+    @field_validator("last_name", "first_name", "birth_date", "sex")
     @classmethod
-    def _birth_date_range(cls, v: date) -> date:
-        today = date.today()
-        if v > today:
-            raise ValueError("birth_date must not be in the future")
-        if v.year < today.year - MAX_AGE_YEARS or (
-            v.year == today.year - MAX_AGE_YEARS and (v.month, v.day) < (today.month, today.day)
-        ):
-            raise ValueError(f"birth_date must not be older than {MAX_AGE_YEARS} years")
+    def _not_null(cls, v: object) -> object:
+        if v is None:
+            raise ValueError("must not be null")
         return v
 
-    @field_validator("consent_signed_at")
-    @classmethod
-    def _consent_not_future(cls, v: date) -> date:
-        if v > date.today():
-            raise ValueError("consent_signed_at must not be in the future")
-        return v
+    @model_validator(mode="after")
+    def _consent_pair(self) -> Self:
+        sent = {"consent_paper_number", "consent_signed_at"} & self.model_fields_set
+        if sent and (len(sent) == 1 or (self.consent_paper_number is None) != (self.consent_signed_at is None)):
+            raise ValueError("consent_paper_number and consent_signed_at go together")
+        return self
+
+
+class AthleteListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    last_name: str
+    first_name: str
+    middle_name: str | None
+    is_active: bool
+    faculty: str | None
+    study_group: str | None
+    approval_status: ApprovalStatus
+
+
+class CoachHint(BaseModel):
+    coach_id: int
+    coach_name: str
+
+
+class AthleteCard(BaseModel):
+    """Profile and consent of one athlete. `lab_code` and `health_group` stay None for those who may not see them."""
+
+    id: int
+    email: str
+    last_name: str
+    first_name: str
+    middle_name: str | None
+    phone: str | None
+    is_active: bool
+    birth_date: date
+    is_minor: bool
+    sex: Sex
+    sport_id: int | None
+    sport_name: str | None
+    coach_id: int | None
+    coach_name: str | None
+    faculty: str | None
+    branch: str | None
+    course: int | None
+    study_group: str | None
+    training_stage: TrainingStage | None
+    registry_number: str | None
+    lab_code: str | None
+    health_group: int | None
+    approval_status: ApprovalStatus
+    approved_at: datetime | None
+    consent_paper_number: str | None
+    consent_signed_at: date | None
+    consent_accepted_at: datetime | None
+    consent_text_version: str | None
+    representative_name: str | None
 
 
 class ProfileUpdate(StrictModel):

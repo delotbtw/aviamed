@@ -1,4 +1,4 @@
-"""Login attempt counters in Redis. Fail-open: if Redis is unavailable there is no limit."""
+"""Attempt counters in Redis. Fail-open: if Redis is unavailable there is no limit."""
 
 import hashlib
 import logging
@@ -7,6 +7,7 @@ from typing import Protocol
 
 from redis.asyncio import Redis
 
+from app.core.exceptions import RateLimited
 from app.core.redis import REDIS_ERRORS
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,16 @@ class AttemptLimiter(Protocol):
 
     async def release_success(self, email: str, ip: str | None, *, count_ip: bool = True) -> None:
         """Successful attempt: reset the account counter and give the IP reservation back."""
+
+
+async def _count(redis: Redis, key: str, window_s: int) -> tuple[int, int]:
+    """Atomically add one attempt; returns (attempts in the window, seconds until it ends)."""
+    async with redis.pipeline(transaction=True) as pipe:
+        pipe.incr(key)
+        pipe.expire(key, window_s, nx=True)  # the window starts at the first attempt
+        pipe.ttl(key)
+        count, _, ttl = await pipe.execute()
+    return count, ttl if ttl > 0 else window_s
 
 
 class RedisAttemptLimiter:
@@ -56,13 +67,9 @@ class RedisAttemptLimiter:
         blocked_for, first = 0, False
         try:
             for key, limit in self._limits(email, ip, count_ip).items():
-                async with self.redis.pipeline(transaction=True) as pipe:
-                    pipe.incr(key)
-                    pipe.expire(key, self.window_s, nx=True)  # the window starts at the first attempt
-                    pipe.ttl(key)
-                    count, _, ttl = await pipe.execute()
+                count, ttl = await _count(self.redis, key, self.window_s)
                 if count > limit:
-                    blocked_for = max(blocked_for, ttl if ttl > 0 else self.window_s)
+                    blocked_for = max(blocked_for, ttl)
                     first = first or count == limit + 1
         except REDIS_ERRORS:
             log.warning("Redis unavailable: login rate limit skipped")
@@ -87,3 +94,27 @@ class RedisAttemptLimiter:
                 pipe.decr(key)
 
         await self.redis.transaction(txn, key)
+
+
+class IpLimiter(Protocol):
+    async def check(self, ip: str | None) -> None:
+        """Count one request from the address; raises RateLimited above the limit."""
+
+
+class RedisIpLimiter:
+    """Per-IP counter of one public action (`scope`). Every request counts, successful or not."""
+
+    def __init__(self, redis: Redis, *, scope: str, max_attempts: int, window_s: int) -> None:
+        self.redis = redis
+        self.scope = scope
+        self.max_attempts = max_attempts
+        self.window_s = window_s
+
+    async def check(self, ip: str | None) -> None:
+        try:
+            count, ttl = await _count(self.redis, f"limit:{self.scope}:ip:{ip or 'unknown'}", self.window_s)
+        except REDIS_ERRORS:
+            log.warning("Redis unavailable: %s rate limit skipped", self.scope)
+            return
+        if count > self.max_attempts:
+            raise RateLimited(ttl)

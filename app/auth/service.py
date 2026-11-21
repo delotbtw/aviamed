@@ -12,8 +12,10 @@ from app.core.exceptions import (
     InvalidInput,
     InvalidOldPassword,
     InvalidRefreshToken,
+    PermissionDenied,
     RateLimited,
 )
+from app.core.rbac import Role
 from app.core.security import PasswordHasher
 from app.core.uow import UnitOfWork
 from app.core.validators import check_password_policy, normalize_email
@@ -66,6 +68,20 @@ class AuthService:
         await self.audit.log(user_id=user.id, action="login_success", ip=ip)
         await self.uow.commit()  # row locks are released here; Redis is touched only afterwards
         await self.limiter.release_success(email, ip)
+        return pair
+
+    async def login_external(self, user: User, user_agent: str | None, ip: str | None = None) -> TokenPair:
+        """Sign-in vouched for by an external identity provider: no password, active athletes only."""
+        locked = await self.users.get_for_update(user.id)
+        if locked is None or not locked.is_active or locked.role != Role.ATHLETE:
+            await self.audit.log(user_id=user.id, action="external_login_refused", ip=ip)
+            await self.uow.commit()
+            raise PermissionDenied("Sign-in through the university account is not available for this user")
+
+        pair = await self.tokens.issue(locked, user_agent)
+        locked.last_login_at = datetime.now(UTC)
+        await self.audit.log(user_id=locked.id, action="external_login_success", ip=ip)
+        await self.uow.commit()
         return pair
 
     async def _login_failed(self, user_id: int | None, ip: str | None) -> NoReturn:
