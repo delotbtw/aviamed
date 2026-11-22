@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 from typing import Annotated
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
-from fastapi import Depends, Request, Response, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.core.access_tokens import build_access_tokens
@@ -14,9 +14,10 @@ from app.core.deps import AccessTokensDep, SessionDep, UserRepoDep, get_current_
 from app.core.exceptions import AuthenticationFailed
 from app.core.rbac import Role
 from app.core.templating import templates
+from app.models.enums import ApprovalStatus
 from app.models.user import User
 from app.repositories.reference import SpecialtyRepository, SportRepository
-from app.repositories.user import UserRepository
+from app.repositories.user import AthleteProfileRepository, UserRepository
 
 ROLE_LABELS = {
     Role.ADMIN: "Администратор",
@@ -94,6 +95,24 @@ def require_page_roles(*roles: Role) -> Callable[..., User]:
         return user
 
     return checker
+
+
+async def require_same_origin(request: Request) -> None:
+    """The Origin check of signed-in forms, for public ones: they have no auth cookie that would trigger it."""
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).hostname != request.url.hostname:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Cross-origin request rejected")
+
+
+async def get_approval_pending(user: PageUser, session: SessionDep) -> bool:
+    """An athlete still waiting for the registry: the page says that booking is not open yet."""
+    if user.role is not Role.ATHLETE:
+        return False
+    profile = await AthleteProfileRepository(session).get(user.id)
+    return profile is not None and profile.approval_status is ApprovalStatus.PENDING
+
+
+ApprovalPendingDep = Annotated[bool, Depends(get_approval_pending)]
 
 
 def get_sport_repo(session: SessionDep) -> SportRepository:

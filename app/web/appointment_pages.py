@@ -13,7 +13,7 @@ from app.core.rbac import Action, Role, roles_for
 from app.models.user import User
 from app.schedule.schemas import AppointmentsQuery
 from app.web import schedule_messages as texts
-from app.web.deps import is_htmx, require_page_roles
+from app.web.deps import ApprovalPendingDep, is_htmx, require_page_roles
 from app.web.forms import ItemId, doctor_choices, reject_filters, render
 from app.web.nav import APPOINTMENTS_PATH, PAGE_ACTIONS
 from app.web.row_actions import RowResponder
@@ -41,9 +41,11 @@ async def appointments_page(
     clock: ClockDep,
     calendar: CalendarDep,
     user: Annotated[User, Depends(_viewers)],
+    approval_pending: ApprovalPendingDep,
 ):
     now = clock.now()
     context: dict[str, Any] = {"user": user, "staff": user.role is not Role.ATHLETE}
+    context["approval_pending"] = approval_pending
     if user.role is Role.ATHLETE:
         since = calendar.day_of(now) - timedelta(days=HISTORY_DAYS)
         items = await queries.appointments(AppointmentsQuery(date_from=since, limit=QUEUE_LIMIT), user)

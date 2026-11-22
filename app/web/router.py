@@ -22,6 +22,7 @@ from app.models.user import User
 from app.users.schemas import AthleteRegister, UserCreate
 from app.web import messages
 from app.web.appointment_pages import router as appointment_router
+from app.web.athlete_pages import router as athlete_router
 from app.web.dates import local_date, local_time, normalize_dates, page_date, show_dates
 from app.web.deps import (
     ROLE_LABELS,
@@ -34,16 +35,23 @@ from app.web.deps import (
     load_page_user,
     require_page_roles,
 )
-from app.web.forms import echo, form_payload, reload_actor, render
+from app.web.forms import echo, form_payload, login_context, redirect, reload_actor, render
+from app.web.mai_pages import router as mai_router
 from app.web.nav import HOME_PATHS, nav_links
+from app.web.register_pages import router as register_router
 from app.web.schedule_pages import router as schedule_router
 from app.web.schedule_view import APPOINTMENT_LABELS, SLOT_LABELS
 from app.web.slot_pages import router as slot_router
+from app.web.team_pages import router as team_router
 
 router = APIRouter(include_in_schema=False)
 router.include_router(schedule_router)
 router.include_router(appointment_router)
 router.include_router(slot_router)
+router.include_router(register_router)
+router.include_router(athlete_router)
+router.include_router(team_router)
+router.include_router(mai_router)
 
 WEB_LOGOUT_PATH = "/auth/web-logout"  # inside the refresh cookie's Path=/auth, so the browser sends the cookie here
 STAFF_ROLES = (Role.DOCTOR, Role.SPORTS_DOCTOR, Role.REGISTRAR, Role.DIRECTOR, Role.COACH, Role.ADMIN)
@@ -72,38 +80,30 @@ def register_web_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http_error)  # type: ignore[arg-type]
 
 
-# --------------------------------------------------------------------------- helpers
-
-
-def redirect(request: Request, url: str, *, clear_cookies: bool = False) -> Response:
-    """303 for plain requests, HX-Redirect for HTMX (so the whole page is replaced)."""
-    if is_htmx(request):
-        response: Response = Response(status_code=status.HTTP_200_OK, headers={"HX-Redirect": url})
-    else:
-        response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
-    if clear_cookies:
-        clear_auth_cookies(response)
-    return response
-
-
 # --------------------------------------------------------------------------- landing, login / logout / session
 
 
 @router.get("/")
-async def index(request: Request, user: OptionalPageUser):
-    return templates.TemplateResponse(request, "index.html", {"user": user, "role_labels": ROLE_LABELS})
-
-
-def _login_context(next_: str | None, **extra: Any) -> dict[str, Any]:
-    return {"next": next_ or "", "email": "", "error": None, "notice": None, "user": None, **extra}
+async def index(request: Request, user: OptionalPageUser, settings: SettingsDep):
+    context = {"user": user, "role_labels": ROLE_LABELS, "mai_enabled": settings.mai_login != "off"}
+    return templates.TemplateResponse(request, "index.html", context)
 
 
 @router.get("/login")
-async def login_page(request: Request, user: OptionalPageUser, next: str | None = None, changed: bool = False):
+async def login_page(
+    request: Request,
+    user: OptionalPageUser,
+    settings: SettingsDep,
+    next: str | None = None,
+    changed: bool = False,
+    registered: bool = False,
+):
     if user is not None:
         return RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
     notice = "Пароль изменён, войдите заново" if changed else None
-    return templates.TemplateResponse(request, "login.html", _login_context(next, notice=notice))
+    if registered:
+        notice = "Анкета принята, войдите с указанными email и паролем"
+    return templates.TemplateResponse(request, "login.html", login_context(settings, next, notice=notice))
 
 
 @router.post("/login")
@@ -137,7 +137,7 @@ async def login_submit(
         response = redirect(request, safe_next(next_))
         set_auth_cookies(response, pair, settings)
         return response
-    context = _login_context(next_, email=email.strip(), error=error)
+    context = login_context(settings, next_, email=email.strip(), error=error)
     template = "partials/login_form.html" if is_htmx(request) else "login.html"
     return templates.TemplateResponse(request, template, context, status_code=code, headers=headers)
 

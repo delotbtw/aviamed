@@ -11,6 +11,12 @@ from app.core.exceptions import (
     PermissionDenied,
     RateLimited,
 )
+from app.mai.provider import MaiUnavailable
+from app.mai.service import InvalidMaiCode, InvalidMaiState, InvalidMaiTicket
+from app.roster.service import ALREADY_LISTED
+from app.schedule.exceptions import ATHLETE_NOT_APPROVED
+from app.users.approval import ALREADY_APPROVED
+from app.users.registration import CONSENT_REQUIRED, REPRESENTATIVE_REQUIRED
 
 GENERAL = "_general"
 
@@ -22,6 +28,18 @@ _DOMAIN_TEXTS = {
     "coach_id must point at an active coach": "Выберите активного тренера из списка",
     "Invalid old password": "Неверный текущий пароль",
     "New password must differ from the old one": "Новый пароль должен отличаться от старого",
+    CONSENT_REQUIRED: "Без согласия на обработку данных регистрация невозможна",
+    REPRESENTATIVE_REQUIRED: "Укажите ФИО законного представителя",
+    ALREADY_APPROVED: "Спортсмен уже подтверждён",
+    ALREADY_LISTED: ALREADY_LISTED,
+    ATHLETE_NOT_APPROVED: ATHLETE_NOT_APPROVED,
+    InvalidMaiState.default_message: "Сессия входа не совпадает, начните вход заново",
+    InvalidMaiCode.default_message: "Код входа недействителен или устарел, начните вход заново",
+    InvalidMaiTicket.default_message: "Ссылка регистрации устарела, войдите через ЛК МАИ заново",
+    MaiUnavailable.default_message: "Вход через ЛК МАИ сейчас недоступен",
+    "Sign-in through the university account is not available for this user": (
+        "Для этой учётной записи вход через ЛК МАИ недоступен"
+    ),
 }
 _DOMAIN_FALLBACK: tuple[tuple[type[DomainError], str], ...] = (
     (Conflict, "Такая запись уже существует"),
@@ -41,6 +59,13 @@ _VALUE_ERROR_PREFIXES = (
     ("specialty_id is required", "Укажите специальность врача"),
     ("Fields not allowed", "Часть полей не подходит для выбранной роли"),
     ("Athletes are registered", "Спортсменов регистрирует регистратура"),
+    ("must not be null", "Обязательное поле"),
+    ("consent_paper_number and", "Номер согласия и дата подписания заполняются вместе"),
+    ("не заполнено", "Обязательное поле"),
+    ("длиннее", "Слишком длинное значение"),
+    ("есть недопустимые", "Есть недопустимые символы"),
+    ("дата в будущем", "Дата рождения не может быть в будущем"),
+    ("дата раньше", "Дата рождения слишком давняя"),
 )
 _TYPE_TEXTS = {
     "missing": "Обязательное поле",

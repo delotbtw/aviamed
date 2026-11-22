@@ -4,9 +4,12 @@ from collections.abc import Iterable
 from typing import Annotated, Any
 
 from fastapi import Path, Request, Response, status
+from fastapi.responses import RedirectResponse
 
+from app.core.config import Settings
 from app.core.exceptions import AuthenticationFailed
 from app.core.templating import templates
+from app.core.web import clear_auth_cookies
 from app.models.user import User
 from app.repositories.user import UserRepository
 from app.schedule.queries import DoctorOption
@@ -45,6 +48,22 @@ def reject_filters(response: Response) -> Response:
     response.headers["HX-Reswap"] = "none"
     response.headers["HX-Push-Url"] = "false"
     return response
+
+
+def redirect(request: Request, url: str, *, clear_cookies: bool = False) -> Response:
+    """303 for plain requests, HX-Redirect for HTMX (so the whole page is replaced)."""
+    if is_htmx(request):
+        response: Response = Response(status_code=status.HTTP_200_OK, headers={"HX-Redirect": url})
+    else:
+        response = RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
+    if clear_cookies:
+        clear_auth_cookies(response)
+    return response
+
+
+def login_context(settings: Settings, next_: str | None = None, **extra: Any) -> dict[str, Any]:
+    context = {"next": next_ or "", "email": "", "error": None, "notice": None, "user": None}
+    return {**context, "mai_enabled": settings.mai_login != "off", **extra}
 
 
 def doctor_choices(doctors: Iterable[DoctorOption]) -> list[tuple[int, str]]:

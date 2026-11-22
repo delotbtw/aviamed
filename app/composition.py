@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.audit.service import AuditService
-from app.auth.rate_limit import AttemptLimiter, RedisAttemptLimiter
+from app.auth.rate_limit import AttemptLimiter, IpLimiter, RedisAttemptLimiter, RedisIpLimiter
 from app.auth.service import AuthService
 from app.auth.tokens import TokenBlacklist, TokenService
 from app.core.deps import (
@@ -24,8 +24,12 @@ from app.core.deps import (
 )
 from app.core.rbac import Role
 from app.core.security import Argon2PasswordHasher, PasswordHasher
+from app.mai.provider import DemoMaiProvider
+from app.mai.service import MaiService, RegistrationTickets
+from app.repositories.external_identity import ExternalIdentityRepository
 from app.repositories.medical import MedicalCaseRepository
 from app.repositories.reference import SpecialtyRepository, SportRepository
+from app.repositories.roster import CoachRosterRepository
 from app.repositories.schedule import AppointmentRepository, ScheduleReadRepository, SlotRepository
 from app.repositories.system import (
     AuditLogRepository,
@@ -39,6 +43,7 @@ from app.repositories.user import (
     DoctorProfileRepository,
     StaffProfileRepository,
 )
+from app.roster.service import RosterService
 from app.schedule.attendance import AttendanceService
 from app.schedule.booking import BookingService
 from app.schedule.planning import SlotPlanner
@@ -47,7 +52,9 @@ from app.schedule.queries import ScheduleDirectory, ScheduleQueryService
 from app.schedule.slots import SlotService
 from app.services.status import StatusChanger
 from app.users.accounts import AccountCreator, ReferenceValidator
+from app.users.approval import AthleteCardService
 from app.users.profiles import CoachProfileCreator, DoctorProfileCreator, ProfileCreator, StaffProfileCreator
+from app.users.registration import AthleteSelfRegistrationService
 from app.users.service import AccountLifecycleService, AthleteRegistrationService, UserService
 
 # --------------------------------------------------------------------------- infrastructure
@@ -277,3 +284,92 @@ BookingServiceDep = Annotated[BookingService, Depends(get_booking_service)]
 AttendanceServiceDep = Annotated[AttendanceService, Depends(get_attendance_service)]
 ScheduleQueriesDep = Annotated[ScheduleQueryService, Depends(get_schedule_queries)]
 ScheduleDirectoryDep = Annotated[ScheduleDirectory, Depends(get_schedule_directory)]
+
+# --------------------------------------------------------------------------- self-registration, athlete cards, rosters
+
+
+def get_athlete_self_registration_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    accounts: AccountCreatorDep,
+    references: ReferenceValidatorDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+) -> AthleteSelfRegistrationService:
+    return AthleteSelfRegistrationService(
+        uow,
+        accounts,
+        references,
+        AthleteProfileRepository(session),
+        CoachProfileRepository(session),
+        ConsentRepository(session),
+        status_changer,
+        audit,
+        clock,
+    )
+
+
+def get_athlete_card_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    users: UserRepoDep,
+    references: ReferenceValidatorDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+) -> AthleteCardService:
+    return AthleteCardService(
+        uow,
+        users,
+        AthleteProfileRepository(session),
+        CoachProfileRepository(session),
+        ConsentRepository(session),
+        references,
+        status_changer,
+        audit,
+        clock,
+    )
+
+
+def get_roster_service(
+    session: SessionDep, uow: UnitOfWorkDep, audit: AuditDep, settings: SettingsDep
+) -> RosterService:
+    return RosterService(uow, CoachRosterRepository(session), audit, settings)
+
+
+def get_register_limiter(redis: RedisDep, settings: SettingsDep) -> IpLimiter:
+    return RedisIpLimiter(
+        redis,
+        scope="register",
+        max_attempts=settings.register_max_attempts_ip,
+        window_s=settings.public_limit_window_s,
+    )
+
+
+AthleteSelfRegistrationDep = Annotated[AthleteSelfRegistrationService, Depends(get_athlete_self_registration_service)]
+AthleteCardDep = Annotated[AthleteCardService, Depends(get_athlete_card_service)]
+RosterServiceDep = Annotated[RosterService, Depends(get_roster_service)]
+RegisterLimiterDep = Annotated[IpLimiter, Depends(get_register_limiter)]
+
+# --------------------------------------------------------------------------- university account sign-in
+
+
+def get_mai_service(session: SessionDep, redis: RedisDep, auth: AuthServiceDep, settings: SettingsDep) -> MaiService:
+    demo_limiter = RedisIpLimiter(
+        redis,
+        scope="mai_demo",
+        max_attempts=settings.mai_demo_max_attempts_ip,
+        window_s=settings.public_limit_window_s,
+    )
+    return MaiService(
+        DemoMaiProvider(redis),
+        RegistrationTickets(redis),
+        ExternalIdentityRepository(session),
+        auth,
+        demo_limiter,
+        enabled=settings.mai_login != "off",
+    )
+
+
+MaiServiceDep = Annotated[MaiService, Depends(get_mai_service)]

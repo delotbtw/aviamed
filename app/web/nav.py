@@ -18,6 +18,11 @@ _APPOINTMENT_GROUP, _ACCOUNT_GROUP = "Приём", "Учётные записи"
 SCHEDULE_PATH = "/cabinet/schedule"
 APPOINTMENTS_PATH = "/cabinet/appointments"
 SLOTS_PATH = "/cabinet/slots"
+ATHLETES_PATH = "/cabinet/athletes"
+TEAM_PATH = "/cabinet/team"
+APPLICATION_PATH = "/cabinet/print/application"
+
+ATHLETE_LIST_ROLES = roles_for(Action.ATHLETE_CARD_VIEW) - {Role.ATHLETE}  # an athlete has no list, only his own form
 
 # Where "/cabinet" leads: the main section of the role. Roles not listed here stay on the cabinet page.
 HOME_PATHS: dict[Role, str] = {
@@ -34,10 +39,14 @@ PAGE_ACTIONS: dict[str, Action] = {
     SLOTS_PATH: Action.SLOT_VIEW,
 }
 
-# (action that gates the link or None for everyone, link), shown after the schedule pages.
-_LINKS: tuple[tuple[Action | None, NavLink], ...] = (
+# (roles that see the link, link), shown after the schedule pages.
+_LINKS: tuple[tuple[frozenset[Role], NavLink], ...] = (
     (
-        Action.ATHLETE_REGISTER,
+        ATHLETE_LIST_ROLES,
+        NavLink(ATHLETES_PATH, "Спортсмены", "Список спортсменов и их карточки", _ACCOUNT_GROUP),
+    ),
+    (
+        roles_for(Action.ATHLETE_REGISTER),
         NavLink(
             "/cabinet/athletes/new",
             "Зарегистрировать спортсмена",
@@ -46,8 +55,16 @@ _LINKS: tuple[tuple[Action | None, NavLink], ...] = (
         ),
     ),
     (
-        Action.USER_CREATE,
+        roles_for(Action.USER_CREATE),
         NavLink("/cabinet/users/new", "Создать пользователя", "Сотрудник медцентра или тренер", _ACCOUNT_GROUP),
+    ),
+    (
+        roles_for(Action.ROSTER_MANAGE),
+        NavLink(TEAM_PATH, "Моя группа", "Список своих спортсменов и загрузка из файла", "Команда"),
+    ),
+    (
+        frozenset({Role.ATHLETE}),
+        NavLink(APPLICATION_PATH, "Анкета и согласие", "Анкета для печати и подписи", "Документы"),
     ),
 )
 
@@ -82,5 +99,5 @@ def nav_links(user: User | None) -> list[NavLink]:
         for href, labels in _SCHEDULE_LINKS.items()
         if user.role in labels and user.role in roles_for(PAGE_ACTIONS[href])
     ]
-    links += [link for action, link in _LINKS if action is None or user.role in roles_for(action)]
+    links += [link for roles, link in _LINKS if user.role in roles]
     return links

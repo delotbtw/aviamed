@@ -16,7 +16,7 @@ from app.schedule.queries import ATHLETE_SEARCH_MIN_CHARS
 from app.schedule.schemas import AppointmentCreate, FreeSlotsQuery
 from app.web import schedule_messages as texts
 from app.web.dates import local_date, page_date
-from app.web.deps import is_htmx, require_page_roles
+from app.web.deps import ApprovalPendingDep, is_htmx, require_page_roles
 from app.web.forms import doctor_choices, form_payload, fragment, reject_filters, reload_actor, render
 from app.web.nav import PAGE_ACTIONS, SCHEDULE_PATH
 from app.web.schedule_view import PAGE_SIZE, Filters, free_slot_filters, parse_id, parse_offset, read_day
@@ -68,6 +68,7 @@ async def schedule_page(
     queries: ScheduleQueriesDep,
     directory: ScheduleDirectoryDep,
     user: Annotated[User, Depends(_viewers)],
+    approval_pending: ApprovalPendingDep,
 ):
     params: Mapping[str, str] = request.query_params
     filters = free_slot_filters(params)
@@ -76,6 +77,7 @@ async def schedule_page(
         "user": user,
         "staff": user.role in PROXY_ROLES,
         "bookable": user.role in BOOK_ROLES,
+        "approval_pending": approval_pending,
         "lead": LEADS[user.role],
         "values": filters.values,
         "errors": filters.errors,

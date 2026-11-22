@@ -4,7 +4,20 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
-FEATURES = ("auth", "users", "audit", "web", "cases", "schedule", "conclusions", "examinations", "reference", "admin")
+FEATURES = (
+    "auth",
+    "users",
+    "audit",
+    "web",
+    "cases",
+    "schedule",
+    "conclusions",
+    "examinations",
+    "reference",
+    "admin",
+    "mai",
+    "roster",
+)
 
 
 def imported_modules(path: Path) -> set[str]:
