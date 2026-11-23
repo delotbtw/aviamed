@@ -11,12 +11,13 @@ from tests.schedule.support import at, has_element
 
 SCHEDULE, QUEUE, SLOTS = "Расписание и запись", "Очередь и приход", "Слоты врачей"
 REGISTER, CREATE_USER = "Зарегистрировать спортсмена", "Создать пользователя"
+ATHLETES, FORM, TEAM = "Спортсмены", "Анкета и согласие", "Моя группа"
 LABELS = {  # in display order
-    Role.ATHLETE: ["Записаться на приём", "Моя запись"],
-    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, REGISTER],
-    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, REGISTER, CREATE_USER],
+    Role.ATHLETE: ["Записаться на приём", "Моя запись", FORM],
+    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER],
+    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER, CREATE_USER],
     Role.DOCTOR: ["Свободные слоты", "Моё расписание"],
-    Role.COACH: [],
+    Role.COACH: [TEAM],
     Role.SPORTS_DOCTOR: [],
     Role.DIRECTOR: [],
 }
@@ -76,13 +77,23 @@ async def test_M3_current_section_is_marked_only_on_its_link(client, clock, user
     assert by_id(root, "side-nav").find("a", href="/cabinet/slots").attrs["aria-current"] == "page"
 
 
-async def test_M3_coach_cabinet_start_has_drawer_only_menu_and_marks_nothing(client, clock, users_by_role, web_session):
+async def test_M3_coach_cabinet_start_has_side_menu_and_marks_nothing(client, clock, users_by_role, web_session):
     root = await cabinet(client, users_by_role, web_session, Role.COACH)
 
-    assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]  # phone drawer, no desktop column
+    assert "shell__aside--bare" not in by_id(root, "drawer").attrs["class"]  # the menu has a section: desktop column
     assert by_id(root, "menu-toggle") is not None
     assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
+    assert [a.attrs["href"] for a in by_id(root, "side-nav").find_all("a")] == ["/cabinet/team"]
     assert by_id(root, "drawer").find("a", href="/cabinet") is not None
+
+
+@pytest.mark.parametrize("role", [Role.SPORTS_DOCTOR, Role.DIRECTOR])
+async def test_M3_role_without_sections_has_drawer_only_menu(client, clock, users_by_role, web_session, role):
+    root = await cabinet(client, users_by_role, web_session, role)
+
+    assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]  # phone drawer, no desktop column
+    assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
+    assert by_id(root, "side-nav").find_all("a") == []
 
 
 HOMES = [
