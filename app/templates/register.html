@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}Регистрация спортсмена, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form">
+    {{ page_head("Регистрация спортсмена") }}
+    <div class="form-layout">
+      <aside class="callout" role="note" aria-labelledby="register-callout-title">
+        <h2 id="register-callout-title" class="callout__title">Только вымышленные данные</h2>
+        <ul class="callout__list">
+          <li><a href="/consent" target="_blank" rel="noopener">Текст согласия<span class="visually-hidden"> (откроется в новой вкладке)</span></a></li>
+          {% if mai_enabled and not external %}<li><a href="/mai/login">Войти через ЛК МАИ</a></li>{% endif %}
+        </ul>
+      </aside>
+      <section class="sheet" aria-label="Анкета спортсмена">
+        {% include "partials/register_form.html" %}
+      </section>
+    </div>
+  </div>
+{% endblock %}

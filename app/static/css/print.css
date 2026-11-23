@@ -1,0 +1,10 @@
+.document h2 { max-width: none; font-size: var(--text-lg); }
+.document p { max-width: none; }
+.document .ledger th { width: 34%; }
+.document__blank { display: inline-block; width: min(100%, 18rem); min-height: 1.5em; border-bottom: var(--rule-hair) solid var(--color-print-ink); vertical-align: bottom; }
+.document__blank + .document__blank { display: block; width: 100%; }
+@page { size: A4; margin: 15mm; }
+@media print {
+  .document { font-size: 10.5pt; }
+  .document tr, .document__sign { break-inside: avoid; }
+}

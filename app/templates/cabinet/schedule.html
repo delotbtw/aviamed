@@ -5,6 +5,11 @@
 {% block content %}
   <div class="workspace workspace--wide stack">
     {{ page_head(section_title(user, "/cabinet/schedule")) }}
+    {% if approval_pending %}
+    <div class="callout" role="note">
+      <p>Запись откроется после подтверждения спортсмена регистратурой. <a href="/cabinet/print/application">Анкета и согласие</a></p>
+    </div>
+    {% endif %}
     {% if staff %}
       <section class="sheet sheet--picker" aria-label="Спортсмен для записи">
         {{ athlete_picker() }}

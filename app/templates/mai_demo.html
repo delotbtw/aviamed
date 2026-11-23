@@ -1,0 +1,27 @@
+{% set centered = true %}
+{% extends "base.html" %}
+{% from "macros.html" import page_head, form_errors, form_actions %}
+{% block title %}Вход через ЛК МАИ (демо), АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--narrow">
+    {{ page_head("Вход через ЛК МАИ") }}
+    <section class="sheet" aria-label="Выбор студента">
+      <p class="form-note"><span class="tag tag--extra">Демо-режим</span></p>
+      {{ form_errors(errors) }}
+      <form method="post" action="/mai/demo">
+        <input type="hidden" name="state" value="{{ state }}">
+        <fieldset{% if errors.get("subject") %} aria-describedby="e-subject"{% endif %}>
+          <legend>Вымышленный студент</legend>
+          {% for student in students %}
+            <label class="check">
+              <input type="radio" name="subject" value="{{ student.subject }}" required>
+              <span>{{ student.last_name }} {{ student.first_name }} {{ student.middle_name or "" }}, {{ student.study_group }}</span>
+            </label>
+          {% endfor %}
+          {% if errors.get("subject") %}<small class="error" id="e-subject">{{ errors["subject"] }}</small>{% endif %}
+        </fieldset>
+        {{ form_actions("Войти", "/login", guard=false) }}
+      </form>
+    </section>
+  </div>
+{% endblock %}

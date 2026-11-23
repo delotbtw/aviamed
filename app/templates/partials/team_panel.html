@@ -1,0 +1,65 @@
+{% from "macros.html" import alert, field, date_field, form_errors, form_actions %}
+<div id="team-panel" class="stack">
+  {% if added %}{{ alert("success", "Спортсмен добавлен в команду.") }}{% endif %}
+  {% if report %}
+    {{ alert("success", "Добавлено: " ~ report.added) }}
+    {% if report.errors %}
+      {% set rows %}{% for e in report.errors %}<br>{{ e }}{% endfor %}{% endset %}
+      {{ alert("error", "Не добавлены:" ~ rows) }}
+    {% endif %}
+  {% endif %}
+  {{ form_errors(errors) }}
+  {% if members %}
+  <table class="ledger ledger--data">
+    <caption class="visually-hidden">Команда</caption>
+    <thead>
+      <tr>
+        <th scope="col">ФИО</th>
+        <th scope="col">Дата рождения</th>
+        <th scope="col">Учебная группа</th>
+        <th scope="col">Регистрация</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in members %}
+      <tr>
+        <td data-label="ФИО" class="ledger__title ledger__title--who">{{ m.last_name }} {{ m.first_name }}{% if m.middle_name %} {{ m.middle_name }}{% endif %}</td>
+        <td data-label="Дата рождения">{{ m.birth_date|page_date }}</td>
+        <td data-label="Учебная группа">{{ m.study_group }}</td>
+        <td data-label="Регистрация">{% if m.registered %}<span class="tag tag--ok">Зарегистрирован</span>{% else %}<span class="tag">Не зарегистрирован</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">В команде пока никого нет</p>
+  {% endif %}
+  <form method="post" action="/cabinet/team" hx-post="/cabinet/team" hx-target="#team-panel" hx-swap="outerHTML">
+    <fieldset>
+      <legend>Добавить спортсмена</legend>
+      <div class="form-grid">
+        {{ field("last_name", "Фамилия", values, errors, required=true) }}
+        {{ field("first_name", "Имя", values, errors, required=true) }}
+        {{ field("middle_name", "Отчество", values, errors) }}
+        {{ date_field("birth_date", "Дата рождения", values, errors, required=true) }}
+        {{ field("study_group", "Учебная группа", values, errors) }}
+      </div>
+    </fieldset>
+    {{ form_actions("Добавить") }}
+  </form>
+  <form method="post" action="/cabinet/team/import" enctype="multipart/form-data" hx-post="/cabinet/team/import" hx-encoding="multipart/form-data" hx-target="#team-panel" hx-swap="outerHTML">
+    <fieldset>
+      <legend>Импорт из файла</legend>
+      <div class="field">
+        <label for="f-file">Файл Excel</label>
+        <input id="f-file" name="file" type="file" accept=".xlsx" required aria-describedby="h-file{% if errors.get('file') %} e-file{% endif %}"{% if errors.get('file') %} aria-invalid="true"{% endif %}>
+        <small class="hint" id="h-file">.xlsx, до 512 КБ, до 200 строк</small>
+        {% if errors.get("file") %}<small class="error" id="e-file">{{ errors["file"] }}</small>{% endif %}
+      </div>
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="btn">Загрузить</button>
+      <a class="btn btn--quiet" href="/cabinet/team/template.xlsx" download>Скачать шаблон</a>
+    </div>
+  </form>
+</div>

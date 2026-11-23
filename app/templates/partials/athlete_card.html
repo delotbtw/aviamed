@@ -1,0 +1,86 @@
+{% from "macros.html" import alert, field, date_field, select, form_errors %}
+<div id="athlete-card" class="stack">
+  {% if saved %}{{ alert("success", "Изменения сохранены.") }}{% endif %}
+  {% if approved %}{{ alert("success", "Спортсмен подтверждён.") }}{% endif %}
+  {{ form_errors(errors) }}
+  <table class="ledger ledger--data">
+    <caption class="visually-hidden">Данные спортсмена</caption>
+    <tbody>
+      <tr><th scope="row">Email</th><td>{{ athlete.email }}</td></tr>
+      <tr><th scope="row">Телефон</th><td>{{ athlete.phone or "" }}</td></tr>
+      <tr><th scope="row">Дата рождения</th><td>{{ athlete.birth_date|page_date }}</td></tr>
+      <tr><th scope="row">Пол</th><td>{{ "Мужской" if athlete.sex == "male" else "Женский" }}</td></tr>
+      <tr><th scope="row">Вид спорта</th><td>{{ athlete.sport_name or "" }}</td></tr>
+      <tr><th scope="row">Тренер</th><td>{{ athlete.coach_name or "" }}</td></tr>
+      <tr><th scope="row">Факультет</th><td>{{ athlete.faculty or "" }}</td></tr>
+      <tr><th scope="row">Филиал</th><td>{{ athlete.branch or "" }}</td></tr>
+      <tr><th scope="row">Курс</th><td>{{ athlete.course or "" }}</td></tr>
+      <tr><th scope="row">Учебная группа</th><td>{{ athlete.study_group or "" }}</td></tr>
+      <tr><th scope="row">Номер в реестре</th><td>{{ athlete.registry_number or "" }}</td></tr>
+      {% if can_edit %}
+      <tr><th scope="row">Шифр лаборатории</th><td>{{ athlete.lab_code or "" }}</td></tr>
+      <tr><th scope="row">Группа здоровья</th><td>{{ athlete.health_group or "" }}</td></tr>
+      {% endif %}
+      <tr><th scope="row">Согласие: номер</th><td>{{ athlete.consent_paper_number or "" }}</td></tr>
+      <tr><th scope="row">Согласие: дата подписания</th><td>{{ athlete.consent_signed_at|page_date if athlete.consent_signed_at else "" }}</td></tr>
+      {% if athlete.is_minor %}
+      <tr><th scope="row">Законный представитель</th><td>{{ athlete.representative_name or "" }}</td></tr>
+      {% endif %}
+      <tr><th scope="row">Статус</th><td>{% if athlete.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает подтверждения</span>{% endif %}</td></tr>
+    </tbody>
+  </table>
+  {% if can_print %}
+  <p><a class="btn" href="/cabinet/print/application?athlete_id={{ athlete.id }}">Печать заявления</a></p>
+  {% endif %}
+  {% if can_edit %}
+  <form method="post" action="/cabinet/athletes/{{ athlete.id }}" hx-post="/cabinet/athletes/{{ athlete.id }}" hx-target="#athlete-card" hx-swap="outerHTML">
+    <fieldset>
+      <legend>Личные данные</legend>
+      <div class="form-grid">
+        {{ field("last_name", "Фамилия", values, errors, required=true) }}
+        {{ field("first_name", "Имя", values, errors, required=true) }}
+        {{ field("middle_name", "Отчество", values, errors) }}
+        {{ field("phone", "Телефон", values, errors, type="tel", autocomplete="off") }}
+        {{ date_field("birth_date", "Дата рождения", values, errors, required=true) }}
+        {{ select("sex", "Пол", [("male", "Мужской"), ("female", "Женский")], values, errors, required=true, empty="Выберите") }}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Спорт и учёба</legend>
+      <div class="form-grid">
+        {{ select("sport_id", "Вид спорта", sports, values, errors) }}
+        {{ field("faculty", "Факультет", values, errors) }}
+        {{ field("branch", "Филиал", values, errors) }}
+        {{ field("course", "Курс", values, errors, type="number", inputmode="numeric") }}
+        {{ field("study_group", "Учебная группа", values, errors) }}
+        {{ select("training_stage", "Этап подготовки", [("mass", "Массовый спорт"), ("training", "Тренировочный этап"), ("improvement", "Совершенствование мастерства"), ("higher_mastery", "Высшее мастерство")], values, errors) }}
+        {{ field("registry_number", "Номер в реестре", values, errors) }}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Медицина и согласие</legend>
+      <div class="form-grid">
+        {{ field("lab_code", "Шифр лаборатории", values, errors) }}
+        {{ select("health_group", "Группа здоровья", [("1", "1"), ("2", "2"), ("3", "3"), ("4", "4")], values, errors) }}
+        {{ field("consent_paper_number", "Номер согласия", values, errors) }}
+        {{ date_field("consent_signed_at", "Дата подписания согласия", values, errors) }}
+      </div>
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="btn btn--primary btn-primary">Сохранить</button>
+    </div>
+  </form>
+  {% endif %}
+  {% if can_approve %}
+  <form method="post" action="/cabinet/athletes/{{ athlete.id }}/approve" hx-post="/cabinet/athletes/{{ athlete.id }}/approve" hx-target="#athlete-card" hx-swap="outerHTML">
+    <fieldset>
+      <legend>Подтверждение</legend>
+      {{ select("coach_id", "Тренер", coaches, approve_values, errors) }}
+      {% for h in hints %}<p class="hint">Есть в списке тренера {{ h.coach_name }}</p>{% endfor %}
+    </fieldset>
+    <div class="form-actions">
+      <button type="submit" class="btn">Подтвердить</button>
+    </div>
+  </form>
+  {% endif %}
+</div>

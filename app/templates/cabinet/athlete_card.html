@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ athlete.last_name }} {{ athlete.first_name }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(athlete.last_name ~ " " ~ athlete.first_name) }}
+    <p><a class="btn btn--quiet" href="/cabinet/athletes">К списку спортсменов</a></p>
+    <section class="sheet" aria-label="Карточка спортсмена">
+      {% include "partials/athlete_card.html" %}
+    </section>
+  </div>
+{% endblock %}

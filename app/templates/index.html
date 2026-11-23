@@ -10,7 +10,10 @@
         {% if user %}
           <a class="btn btn--primary btn--lg" href="/cabinet">Открыть кабинет</a>
         {% else %}
-          <a class="btn btn--primary btn--lg" href="/login">Войти</a>
+          <div class="hero__actions">
+            <a class="btn btn--primary btn--lg" href="/login">Войти</a>
+            <a class="btn btn--lg" href="/register">Регистрация</a>
+          </div>
         {% endif %}
       </div>
       <div class="sheet">
@@ -20,11 +23,11 @@
             <tr role="row"><th role="columnheader" scope="col" class="num">Шаг</th><th role="columnheader" scope="col">Кто</th><th role="columnheader" scope="col">Что происходит</th></tr>
           </thead>
           <tbody role="rowgroup">
-            <tr role="row"><td role="cell" class="num">1</td><th role="rowheader" scope="row">Регистратура</th><td role="cell">Заводит аккаунт при личном визите</td></tr>
-            <tr role="row"><td role="cell" class="num">2</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Вход в систему по email и паролю</td></tr>
+            <tr role="row"><td role="cell" class="num">1</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Регистрируется сам: анкета на сайте{% if mai_enabled %} или вход через ЛК МАИ{% endif %}</td></tr>
+            <tr role="row"><td role="cell" class="num">2</td><th role="rowheader" scope="row">Регистратура</th><td role="cell">Подтверждает тех, кого нет в списке тренера</td></tr>
             <tr role="row"><td role="cell" class="num">3</td><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Выбирает свободные слоты на осмотр</td></tr>
             <tr role="row"><td role="cell" class="num">4</td><th role="rowheader" scope="row">Врачи</th><td role="cell">Проводят осмотры и вносят результаты</td></tr>
-            <tr role="row"><td role="cell" class="num">5</td><th role="rowheader" scope="row">Врач</th><td role="cell">Врач по спортивной медицине выдаёт заключение, PDF скачивается в кабинете</td></tr>
+            <tr role="row"><td role="cell" class="num">5</td><th role="rowheader" scope="row">Врач по спортивной медицине</th><td role="cell">Выдаёт заключение, PDF скачивается в кабинете</td></tr>
           </tbody>
         </table>
       </div>
@@ -40,10 +43,11 @@
             <tr role="row"><th role="columnheader" scope="col">Роль</th><th role="columnheader" scope="col">Что делает</th></tr>
           </thead>
           <tbody role="rowgroup">
-            <tr role="row"><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Записывается на осмотры, видит статус допуска, скачивает заключение</td></tr>
-            <tr role="row"><th role="rowheader" scope="row">Тренер</th><td role="cell">Видит статус допуска своих подопечных, без диагнозов</td></tr>
-            <tr role="row"><th role="rowheader" scope="row">Регистратура</th><td role="cell">Регистрирует спортсменов, записывает их, отмечает приход</td></tr>
-            <tr role="row"><th role="rowheader" scope="row">Врач</th><td role="cell">Проводит осмотры, вносит результаты; заключение выдаёт врач по спортивной медицине</td></tr>
+            <tr role="row"><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Регистрируется, записывается на осмотры, видит статус допуска, скачивает заключение</td></tr>
+            <tr role="row"><th role="rowheader" scope="row">Тренер</th><td role="cell">Ведёт список своей группы, видит статус допуска подопечных, без диагнозов</td></tr>
+            <tr role="row"><th role="rowheader" scope="row">Регистратура</th><td role="cell">Регистрирует и подтверждает спортсменов, записывает их, отмечает приход</td></tr>
+            <tr role="row"><th role="rowheader" scope="row">Врач</th><td role="cell">Проводит осмотры и вносит результаты по своей специальности</td></tr>
+            <tr role="row"><th role="rowheader" scope="row">Врач по спортивной медицине</th><td role="cell">Видит результаты осмотров, вносит нагрузочное тестирование, выдаёт заключение о допуске</td></tr>
             <tr role="row"><th role="rowheader" scope="row">Администратор</th><td role="cell">Управляет пользователями, справочниками и расписанием</td></tr>
           </tbody>
         </table>

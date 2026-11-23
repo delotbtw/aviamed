@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, field, form_actions %}
+{% block title %}{{ section_title(user, "/cabinet/athletes") }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, "/cabinet/athletes")) }}
+    <section class="sheet" aria-label="Список спортсменов">
+      <form class="filter-bar" method="get" action="/cabinet/athletes">
+        <div class="filter-bar__fields">
+          {{ field("search", "Поиск по фамилии", values, errors) }}
+          <label class="check"><input type="checkbox" name="pending" value="1"{% if values.get("pending") == "1" %} checked{% endif %}>Только ожидающие подтверждения</label>
+        </div>
+        {{ form_actions("Показать", "/cabinet/athletes", "Сбросить", guard=false) }}
+      </form>
+      {% if can_edit %}
+      <p><a class="btn" href="/cabinet/athletes/new">Новый спортсмен</a></p>
+      {% endif %}
+      {% if athletes %}
+      <table class="ledger ledger--data">
+        <caption class="visually-hidden">Спортсмены</caption>
+        <thead>
+          <tr>
+            <th scope="col">ФИО</th>
+            <th scope="col">Факультет</th>
+            <th scope="col">Группа</th>
+            <th scope="col">Статус</th>
+            <th scope="col"><span class="visually-hidden">Действие</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in athletes %}
+          <tr>
+            <td data-label="ФИО" class="ledger__title ledger__title--who">{{ a.last_name }} {{ a.first_name }}{% if a.middle_name %} {{ a.middle_name }}{% endif %}{% if not a.is_active %} <span class="tag">Неактивен</span>{% endif %}</td>
+            <td data-label="Факультет">{{ a.faculty }}</td>
+            <td data-label="Группа">{{ a.study_group }}</td>
+            <td data-label="Статус">{% if a.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает</span>{% endif %}</td>
+            <td class="ledger__actions"><a href="/cabinet/athletes/{{ a.id }}">Открыть<span class="visually-hidden"> {{ a.last_name }}</span></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">Спортсменов не найдено</p>
+      {% endif %}
+      {% if prev_url or next_url %}
+      <div class="form-actions">
+        {% if prev_url %}<a class="btn" href="{{ prev_url }}">Предыдущая</a>{% endif %}
+        {% if next_url %}<a class="btn" href="{{ next_url }}">Следующая</a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

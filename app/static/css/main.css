@@ -229,6 +229,7 @@ legend + * { clear: both; }
 .ledger--steps td, .ledger--steps tbody th { padding-block: var(--space-lg); }
 .hero h1 { max-width: 14ch; line-height: 1.05; }
 .hero .btn { margin-top: var(--space-xs); min-width: var(--tile-w); }
+.hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-sm); }
 
 .section { padding-block: var(--space-xl); }
 .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; gap: var(--space-xl) var(--gap-columns); }
@@ -344,7 +345,7 @@ legend + * { clear: both; }
 .avatar { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-2); font: 600 var(--text-lg)/1 var(--font-display); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: var(--space-md); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
 .facts dt { font-size: var(--text-xs); color: var(--color-muted); }
-.facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+.facts dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .progress { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2xs); }
 .progress i { height: var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-pill); }
 .progress i.is-done { border-color: var(--color-accent); background: var(--color-accent); }

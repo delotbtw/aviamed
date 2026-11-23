@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% from "partials/consent_terms.html" import purpose, data_list, actions, methods, storage, withdrawal %}
+{% block title %}Согласие на обработку данных, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head("Согласие на обработку персональных данных") }}
+    <div class="callout" role="note">
+      <p>Текст должен проверить юрист до пилота с настоящими данными. Сейчас в системе только вымышленные данные.</p>
+    </div>
+
+    <section class="sheet" aria-labelledby="consent-text-title">
+      <h2 id="consent-text-title" class="sheet__title">Текст согласия, редакция {{ consent_text_version }}</h2>
+      <table class="ledger ledger--roles" role="table" aria-labelledby="consent-text-title">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">Пункт</th><th role="columnheader" scope="col">Содержание</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr role="row"><th role="rowheader" scope="row">Кто даёт согласие</th><td role="cell">Спортсмен, а если ему нет 18 лет, его законный представитель. В бумажной форме указываются ФИО, адрес, документ, удостоверяющий личность, дата его выдачи и выдавший орган; для представителя также документ о его полномочиях.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Оператор</th><td role="cell">Медицинский центр МАИ. Адрес указывается в бумажной форме.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Обработка по поручению</th><td role="cell">Лицо, которому оператор поручает обработку, если такое есть, указывается в бумажной форме.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Цель</th><td role="cell">{{ purpose() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Перечень данных</th><td role="cell">{{ data_list() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Действия с данными</th><td role="cell">{{ actions() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Способы обработки</th><td role="cell">{{ methods() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Срок</th><td role="cell">{{ storage() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Отзыв согласия</th><td role="cell">{{ withdrawal() }}</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Подпись</th><td role="cell">Согласие о здоровье оформляется письменно: бумажная форма с подписью сдаётся в регистратуру, в системе хранятся её номер и дата.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sheet" aria-labelledby="consent-data-title">
+      <h2 id="consent-data-title" class="sheet__title">Как хранятся данные</h2>
+      <table class="ledger ledger--roles" role="table" aria-labelledby="consent-data-title">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">Данные</th><th role="columnheader" scope="col">Хранение в базе</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for name in [
+            "Телефон",
+            "Дата рождения (в карточке и в списке тренера)",
+            "Группа здоровья, шифр спортсмена",
+            "Результаты и выводы осмотров",
+            "Показатели нагрузочного тестирования (кроме названия протокола)",
+            "Ограничения к нагрузкам и их срок",
+            "ФИО законного представителя",
+          ] %}
+            <tr role="row"><th role="rowheader" scope="row">{{ name }}</th><td role="cell"><span class="tag tag--ok">Зашифровано</span></td></tr>
+          {% endfor %}
+          {% for name in [
+            "ФИО, пол, email",
+            "Институт, филиал, курс, учебная группа",
+            "Вид спорта, тренер, этап подготовки, номер в реестре",
+            "Решение о допуске и срок его действия",
+            "Номер и дата согласия, название протокола тестирования",
+          ] %}
+            <tr role="row"><th role="rowheader" scope="row">{{ name }}</th><td role="cell"><span class="tag">Без шифрования</span></td></tr>
+          {% endfor %}
+          <tr role="row"><th role="rowheader" scope="row">Пароль</th><td role="cell"><span class="tag">Только хеш</span></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="sheet" aria-labelledby="consent-roles-title">
+      <h2 id="consent-roles-title" class="sheet__title">Роль и что она видит</h2>
+      <table class="ledger ledger--roles" role="table" aria-labelledby="consent-roles-title">
+        <thead role="rowgroup">
+          <tr role="row"><th role="columnheader" scope="col">Роль</th><th role="columnheader" scope="col">Что видит</th></tr>
+        </thead>
+        <tbody role="rowgroup">
+          <tr role="row"><th role="rowheader" scope="row">Спортсмен</th><td role="cell">Только своё: анкету, записи, результаты осмотров, статус допуска и заключение.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Тренер</th><td role="cell">Список своей группы и статус допуска подопечных. Диагнозы, результаты осмотров и заключения не видит.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Регистратура</th><td role="cell">Карточки спортсменов, включая шифр и группу здоровья, записи, статус допуска, заключение в PDF для выдачи на руки. Результаты осмотров не видит.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Врач</th><td role="cell">ФИО записавшихся на его приёмы, результаты осмотров по делам, где участвует, статус допуска. Карточки спортсменов не видит.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Врач по спортивной медицине</th><td role="cell">Результаты всех осмотров и нагрузочного тестирования, статус допуска, выданные им заключения. Карточки спортсменов не видит.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Директор</th><td role="cell">Справочники и свой профиль. Данные спортсменов не видит.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Администратор</th><td role="cell">Карточки спортсменов без шифра и группы здоровья (только чтение), записи, статус допуска, учётные записи, журнал действий. Результаты осмотров не видит.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+{% endblock %}

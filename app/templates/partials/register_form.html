@@ -1,0 +1,68 @@
+{% from "macros.html" import date_field, field, password_field, select, form_errors, required_note, form_actions %}
+<div id="register-form">
+  {{ form_errors(errors) }}
+  <form method="post" action="/register" hx-post="/register" hx-target="#register-form" hx-swap="outerHTML">
+    {{ required_note() }}
+    {% if external %}
+      <input type="hidden" name="ticket" value="{{ ticket }}">
+      <fieldset>
+        <legend>Данные из ЛК МАИ</legend>
+        <dl class="facts">
+          <div><dt>ФИО</dt><dd>{{ external.last_name }} {{ external.first_name }} {{ external.middle_name or "" }}</dd></div>
+          <div><dt>Дата рождения</dt><dd>{{ external.birth_date|page_date }}</dd></div>
+          <div><dt>Email</dt><dd>{{ external.email }}</dd></div>
+          <div><dt>Институт</dt><dd>{{ external.faculty }}</dd></div>
+          <div><dt>Курс</dt><dd>{{ external.course }}</dd></div>
+          <div><dt>Учебная группа</dt><dd>{{ external.study_group }}</dd></div>
+        </dl>
+      </fieldset>
+    {% else %}
+      <fieldset>
+        <legend>Вход в кабинет</legend>
+        <div class="form-grid">
+          {{ field("email", "Email", values, errors, type="email", required=true, autocomplete="username") }}
+          {{ password_field("password", "Пароль", errors, hint="От 10 символов, буква и цифра") }}
+        </div>
+      </fieldset>
+    {% endif %}
+    <fieldset>
+      <legend>Личные данные</legend>
+      <div class="form-grid">
+        {% if not external %}
+          {{ field("last_name", "Фамилия", values, errors, required=true, autocomplete="family-name") }}
+          {{ field("first_name", "Имя", values, errors, required=true, autocomplete="given-name") }}
+          {{ field("middle_name", "Отчество", values, errors, autocomplete="additional-name") }}
+          {{ date_field("birth_date", "Дата рождения", values, errors, required=true) }}
+        {% endif %}
+        {{ select("sex", "Пол", [("male", "Мужской"), ("female", "Женский")], values, errors, required=true, empty="Выберите") }}
+        {{ field("phone", "Телефон", values, errors, type="tel", autocomplete="tel") }}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Учёба и спорт</legend>
+      <div class="form-grid">
+        {% if not external %}
+          {{ field("faculty", "Институт", values, errors) }}
+          {{ select("course", "Курс", [(1, "1"), (2, "2"), (3, "3"), (4, "4"), (5, "5"), (6, "6")], values, errors) }}
+          {{ field("study_group", "Учебная группа", values, errors) }}
+        {% endif %}
+        {{ field("branch", "Филиал", values, errors) }}
+        {{ select("sport_id", "Вид спорта", sports, values, errors) }}
+        {{ field("lab_code", "Шифр спортсмена", values, errors, autocomplete="off") }}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Согласие</legend>
+      <div class="form-grid">
+        {{ field("representative_name", "ФИО законного представителя", values, errors, hint="Если вам нет 18 лет") }}
+      </div>
+      <label class="check">
+        <input type="checkbox" name="consent" value="on" required {% if values.get("consent") == "on" %}checked{% endif %}
+               {% if errors.get("consent") %}aria-invalid="true" aria-describedby="e-consent"{% endif %}>
+        <span>Согласен на обработку персональных данных и данных о здоровье <span aria-hidden="true">*</span></span>
+      </label>
+      {% if errors.get("consent") %}<small class="error" id="e-consent">{{ errors["consent"] }}</small>{% endif %}
+    </fieldset>
+    {{ form_actions("Зарегистрироваться", "/login") }}
+  </form>
+</div>

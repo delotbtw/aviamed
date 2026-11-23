@@ -8,4 +8,8 @@
     {{ password_field("password", "Пароль", {}, autocomplete="current-password", mark_required=false) }}
     {{ form_actions("Войти") }}
   </form>
+  <div class="form-actions">
+    {% if mai_enabled %}<a class="btn" href="/mai/login">Войти через ЛК МАИ</a>{% endif %}
+    <a class="btn btn--quiet" href="/register">Регистрация спортсмена</a>
+  </div>
 </div>

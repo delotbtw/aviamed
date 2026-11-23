@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, logo_mark %}
+{% from "partials/consent_terms.html" import purpose, data_list, actions, methods, storage, withdrawal %}
+{% block title %}Анкета и согласие, АвиаМед{% endblock %}
+
+{% macro blank() -%}<span class="document__blank"></span>{%- endmacro %}
+{% macro filled(value) -%}
+  {% if value %}{{ value }}{% else %}<span class="document__blank"></span>{% endif %}
+{%- endmacro %}
+
+{% block content %}
+  <link rel="stylesheet" href="{{ url_for('static', path='css/print.css') }}?v={{ asset_version }}">
+  {% set full_name = [athlete.last_name, athlete.first_name, athlete.middle_name]|select|join(" ") %}
+  {% set stages = {"mass": "Массовый спорт", "training": "Тренировочный этап", "improvement": "Совершенствование мастерства", "higher_mastery": "Высшее мастерство"} %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head("Анкета и согласие") }}
+    <div class="row">
+      <button type="button" class="btn btn--primary" hidden :hidden="false" @click="window.print()">Распечатать</button>
+      {% if user.role.value == "registrar" %}<a class="btn" href="/cabinet/athletes/{{ athlete.id }}">Карточка спортсмена</a>{% endif %}
+    </div>
+
+    <article class="document" aria-label="Анкета и согласие для подписи">
+      <p class="document__stamp">Образец. Данные вымышленные</p>
+      <div class="document__head"><span class="wordmark wordmark--mono">{{ logo_mark() }}АвиаМед</span><span>Медицинский центр МАИ</span></div>
+
+      <h2>Анкета спортсмена</h2>
+      <p>Номер согласия на бумаге (вписывает регистратор): {{ filled(athlete.consent_paper_number) }}</p>
+      <table class="ledger">
+        <tbody>
+          <tr><th scope="row">ФИО</th><td>{{ full_name }}</td></tr>
+          <tr><th scope="row">Дата рождения</th><td>{{ athlete.birth_date|page_date }}</td></tr>
+          <tr><th scope="row">Пол</th><td>{{ {"male": "Мужской", "female": "Женский"}.get(athlete.sex) }}</td></tr>
+          <tr><th scope="row">Телефон</th><td>{{ filled(athlete.phone) }}</td></tr>
+          <tr><th scope="row">Email</th><td>{{ athlete.email }}</td></tr>
+          <tr><th scope="row">Институт</th><td>{{ filled(athlete.faculty) }}</td></tr>
+          <tr><th scope="row">Филиал</th><td>{{ filled(athlete.branch) }}</td></tr>
+          <tr><th scope="row">Курс, учебная группа</th><td>{{ filled([athlete.course, athlete.study_group]|select|join(", ")) }}</td></tr>
+          <tr><th scope="row">Вид спорта</th><td>{{ filled(athlete.sport_name) }}</td></tr>
+          <tr><th scope="row">Тренер</th><td>{{ filled(athlete.coach_name) }}</td></tr>
+          <tr><th scope="row">Этап подготовки</th><td>{{ filled(stages.get(athlete.training_stage)) }}</td></tr>
+          <tr><th scope="row">Номер в реестре</th><td>{{ filled(athlete.registry_number) }}</td></tr>
+          <tr><th scope="row">Шифр спортсмена</th><td>{{ filled(athlete.lab_code) }}</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Согласие на обработку персональных данных и данных о здоровье</h2>
+      {% if athlete.is_minor %}
+        <p>Я, законный представитель (ФИО): {{ filled(athlete.representative_name) }}</p>
+        <p>адрес: {{ blank() }}</p>
+        <p>документ, удостоверяющий личность (вид, серия, номер, дата выдачи, кем выдан): {{ blank() }}{{ blank() }}</p>
+        <p>документ, подтверждающий полномочия представителя: {{ blank() }}</p>
+        <p>действуя за несовершеннолетнего {{ full_name }}, {{ athlete.birth_date|page_date }} года рождения,</p>
+        <p>адрес несовершеннолетнего: {{ blank() }}</p>
+        <p>документ, удостоверяющий личность несовершеннолетнего (вид, серия, номер, дата выдачи, кем выдан): {{ blank() }}{{ blank() }}</p>
+        <p>даю оператору согласие на обработку его персональных данных на следующих условиях.</p>
+      {% else %}
+        <p>Я, {{ full_name }}, {{ athlete.birth_date|page_date }} года рождения,</p>
+        <p>адрес: {{ blank() }}</p>
+        <p>документ, удостоверяющий личность (вид, серия, номер, дата выдачи, кем выдан): {{ blank() }}{{ blank() }}</p>
+        <p>даю оператору согласие на обработку моих персональных данных на следующих условиях.</p>
+      {% endif %}
+      <table class="ledger">
+        <tbody>
+          <tr><th scope="row">Оператор</th><td>Медицинский центр МАИ, адрес: {{ blank() }}</td></tr>
+          <tr><th scope="row">Обработка по поручению (наименование, адрес)</th><td>{{ blank() }}</td></tr>
+          <tr><th scope="row">Цель</th><td>{{ purpose() }}</td></tr>
+          <tr><th scope="row">Перечень данных</th><td>{{ data_list() }}</td></tr>
+          <tr><th scope="row">Действия с данными</th><td>{{ actions() }}</td></tr>
+          <tr><th scope="row">Способы обработки</th><td>{{ methods() }}</td></tr>
+          <tr><th scope="row">Срок</th><td>{{ storage() }}</td></tr>
+          <tr><th scope="row">Отзыв согласия</th><td>{{ withdrawal() }}</td></tr>
+        </tbody>
+      </table>
+      {% if athlete.consent_accepted_at %}
+        <p>Отмечено в системе {{ athlete.consent_accepted_at|local_date }}, редакция текста {{ athlete.consent_text_version }}.</p>
+      {% endif %}
+      <p>Дата подписания: {{ athlete.consent_signed_at|page_date if athlete.consent_signed_at else "«___» ____________ 20___ г." }}</p>
+      <div class="document__sign">
+        <span>{{ "Подпись законного представителя" if athlete.is_minor else "Подпись спортсмена" }}</span>
+        <span>Расшифровка подписи</span>
+      </div>
+      <div class="document__sign">
+        <span>Подпись регистратора</span>
+        <span>Расшифровка подписи</span>
+      </div>
+    </article>
+  </div>
+{% endblock %}

@@ -52,7 +52,7 @@
       <nav id="side-nav" class="side-nav" aria-label="Разделы" @click="if ($event.target.closest('a')) menuOpen = false">
         <ul class="side-nav__list">
           {% for link in links %}
-            {% set current = request.url.path == link.href or request.url.path.startswith(link.href ~ "/") %}
+            {% set current = request.url.path == link.href or (request.url.path.startswith(link.href ~ "/") and request.url.path not in links|map(attribute="href")) %}
             <li>
               {% if loop.first or loop.previtem.group != link.group %}<p class="side-nav__title">{{ link.group }}</p>{% endif %}
               <a class="side-nav__link" href="{{ link.href }}" title="{{ link.note }}"{% if current %} aria-current="page"{% endif %}>{{ link.label }}</a>
