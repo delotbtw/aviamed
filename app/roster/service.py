@@ -13,6 +13,8 @@ from app.roster import xlsx
 from app.roster.schemas import ImportReport, RosterRowCreate, RowError, TeamMember
 
 ALREADY_LISTED = "Этот спортсмен уже есть в вашем списке"
+# One file at a time: parsing is the only memory-hungry request.
+_PARSING = asyncio.Semaphore(1)
 
 
 class RosterService:
@@ -55,7 +57,8 @@ class RosterService:
     async def import_file(self, filename: str, content: bytes, actor: User, ip: str | None = None) -> ImportReport:
         """Valid rows are saved, the rest are reported; a file that breaks a limit is rejected as a whole."""
         coach_id = self._coach_id(actor)
-        parsed = await asyncio.to_thread(xlsx.parse, filename, content)
+        async with _PARSING:
+            parsed = await asyncio.to_thread(xlsx.parse, filename, content)
         await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)
         errors = list(parsed.errors)
         added = 0

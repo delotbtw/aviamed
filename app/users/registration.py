@@ -46,6 +46,7 @@ class AthleteSelfRegistrationService:
         status: StatusChanger,
         audit: AuditService,
         clock: Clock,
+        reserved_emails: frozenset[str] = frozenset(),
     ) -> None:
         self.uow = uow
         self.accounts = accounts
@@ -56,6 +57,7 @@ class AthleteSelfRegistrationService:
         self.status = status
         self.audit = audit
         self.clock = clock
+        self.reserved_emails = reserved_emails
 
     async def register(
         self,
@@ -77,6 +79,9 @@ class AthleteSelfRegistrationService:
         if minor and data.representative_name is None:
             raise InvalidInput(REPRESENTATIVE_REQUIRED)
         await self.references.sport(data.sport_id)
+        # Addresses of the university accounts: taken through the form, they would lock their owners out.
+        if external is None and normalize_email(person.email) in self.reserved_emails:
+            raise Conflict("Email is already registered")
 
         middle_name = person.middle_name or None
         user = await self.accounts.create(

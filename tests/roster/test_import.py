@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 from openpyxl import Workbook
 
-from app.roster.xlsx import FILE_TOO_BIG, HEADERS, TOO_MANY_ROWS
+from app.roster.xlsx import FILE_TOO_BIG, HEADERS, PART_TOO_BIG, TOO_MANY_ROWS
 
 IMPORT = "/cabinet/team/import"
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -29,6 +29,15 @@ def padded(content: bytes, size: int) -> bytes:
     buffer = io.BytesIO(content)
     with zipfile.ZipFile(buffer, "a", zipfile.ZIP_STORED) as archive:
         archive.writestr("padding.bin", os.urandom(size))
+    return buffer.getvalue()
+
+
+def bloated(content: bytes, part: str, size: int) -> bytes:
+    """The same workbook with one part inflated far beyond what its compressed size suggests."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(content)) as source, zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as target:
+        for name in source.namelist():
+            target.writestr(name, source.read(name) + (b" " * size if name == part else b""))
     return buffer.getvalue()
 
 
@@ -69,8 +78,9 @@ async def test_A13_bad_rows_are_reported_and_good_rows_are_saved(client, coach, 
         (lambda: workbook(people(200)), 200, "Добавлено: 200", 200),
         (lambda: workbook(people(201)), 422, TOO_MANY_ROWS, 0),
         (lambda: padded(workbook(people(1)), 513 * 1024), 422, FILE_TOO_BIG, 0),
+        (lambda: bloated(workbook(people(1)), "xl/styles.xml", 300 * 1024), 422, PART_TOO_BIG, 0),
     ],
-    ids=["200_rows_accepted", "201_rows", "over_512_kb"],
+    ids=["200_rows_accepted", "201_rows", "over_512_kb", "inflated_styles"],
 )
 async def test_A13_file_over_a_limit_is_rejected_as_a_whole(
     client, coach, web_session, sql, content, status, message, saved

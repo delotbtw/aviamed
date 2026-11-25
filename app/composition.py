@@ -24,7 +24,7 @@ from app.core.deps import (
 )
 from app.core.rbac import Role
 from app.core.security import Argon2PasswordHasher, PasswordHasher
-from app.mai.provider import DemoMaiProvider
+from app.mai.provider import DEMO_STUDENTS, DemoMaiProvider
 from app.mai.service import MaiService, RegistrationTickets
 from app.repositories.external_identity import ExternalIdentityRepository
 from app.repositories.medical import MedicalCaseRepository
@@ -296,7 +296,9 @@ def get_athlete_self_registration_service(
     status_changer: StatusChangerDep,
     audit: AuditDep,
     clock: ClockDep,
+    settings: SettingsDep,
 ) -> AthleteSelfRegistrationService:
+    university = DEMO_STUDENTS if settings.mai_login != "off" else ()
     return AthleteSelfRegistrationService(
         uow,
         accounts,
@@ -307,6 +309,7 @@ def get_athlete_self_registration_service(
         status_changer,
         audit,
         clock,
+        reserved_emails=frozenset(student.email for student in university),
     )
 
 

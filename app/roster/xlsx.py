@@ -23,6 +23,11 @@ _FIELDS = ("last_name", "first_name", "middle_name", "birth_date", "study_group"
 
 MAX_FILE_BYTES = 512 * 1024
 MAX_UNZIPPED_BYTES = 10 * 1024 * 1024
+# The reader builds objects from every part, so a small file with a huge part costs gigabytes of memory.
+MAX_SHEET_BYTES = 2 * 1024 * 1024
+MAX_PART_BYTES = 256 * 1024
+_SHEET_PARTS = "xl/worksheets/"
+_UNREAD_PARTS = "xl/media/"
 MAX_DATA_ROWS = 200
 # How far down the sheet is looked at: empty rows between data are allowed, a million of them is not.
 MAX_SCANNED_ROW = 10_000
@@ -32,6 +37,7 @@ _DATE_TEXT = re.compile(r"\d{1,2}\.\d{1,2}\.\d{4}")
 NOT_XLSX = "Нужен файл в формате .xlsx"
 FILE_TOO_BIG = f"Файл больше {MAX_FILE_BYTES // 1024} КБ"
 UNZIPPED_TOO_BIG = f"Содержимое файла больше {MAX_UNZIPPED_BYTES // 1024 // 1024} МБ"
+PART_TOO_BIG = "Файл слишком сложный: перенесите список в скачанный шаблон"
 BROKEN_FILE = "Файл не читается: он повреждён или это не .xlsx"
 WRONG_HEADER = f"Первая строка должна быть как в шаблоне: {', '.join(HEADERS)}"
 TOO_MANY_ROWS = f"В файле больше {MAX_DATA_ROWS} строк, ничего не загружено"
@@ -81,11 +87,18 @@ def _unpack(content: bytes) -> BytesIO:
             raise InvalidInput(UNZIPPED_TOO_BIG)
         if any(entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED) for entry in entries):
             raise InvalidInput(BROKEN_FILE)
+        entries = [entry for entry in entries if not entry.filename.startswith(_UNREAD_PARTS)]
+        if any(entry.file_size > _part_limit(entry.filename) for entry in entries):
+            raise InvalidInput(PART_TOO_BIG)
         for entry in entries:
             with source.open(entry) as stream:
                 target.writestr(entry.filename, b"".join(iter(lambda: stream.read(_CHUNK), b"")))
     repacked.seek(0)
     return repacked
+
+
+def _part_limit(name: str) -> int:
+    return MAX_SHEET_BYTES if name.startswith(_SHEET_PARTS) else MAX_PART_BYTES
 
 
 def _read_sheet(archive: BytesIO) -> ParsedFile:

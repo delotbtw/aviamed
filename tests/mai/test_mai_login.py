@@ -28,8 +28,10 @@ async def sign_in_at_university(client) -> str:
     return chosen.headers["location"]
 
 
-async def test_A11_code_works_once_foreign_state_and_switched_off_login_are_refused(client, settings_env, sql):
+async def test_A11_code_works_once_foreign_state_and_switched_off_login_are_refused(client, settings_env, sport, sql):
     settings_env(mai_login="demo")
+    squatter = await client.post("/register", data=register_form(sport, email=STUDENT_EMAIL))
+    assert squatter.status_code == 409 and await sql("SELECT id FROM users") == []
     callback = await sign_in_at_university(client)
     state_cookie = client.cookies.get("mai_state")
     code = query(callback, "code")
