@@ -127,10 +127,9 @@ def test_R_matrix_document_has_the_appointment_view_row():
     matrix = (Path(__file__).resolve().parents[2] / "docs" / "03-matrix.md").read_text()
     row = next(line for line in matrix.splitlines() if line.startswith("| Видеть записи"))
     cells = [c.strip() for c in row.strip("|").split("|")][1:]
-    admin, registrar, doctor, athlete, coach = (
-        cells  # column order of docs/03 section 3: admin, registrar, doctor, athlete, coach
-    )
-    assert admin.startswith("✓") and registrar.startswith("✓") and athlete == "свои" and coach == "—"
+    admin, registrar, doctor, sports_doctor, director, athlete, coach = cells  # column order of docs/03 section 3
+    assert admin.startswith("✓") and registrar.startswith("✓") and athlete == "свои"
+    assert sports_doctor == director == coach == "—"
     assert "ФИО" in doctor
 
 
