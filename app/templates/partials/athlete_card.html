@@ -3,32 +3,29 @@
   {% if saved %}{{ alert("success", "Изменения сохранены.") }}{% endif %}
   {% if approved %}{{ alert("success", "Спортсмен подтверждён.") }}{% endif %}
   {{ form_errors(errors) }}
-  <table class="ledger ledger--data">
-    <caption class="visually-hidden">Данные спортсмена</caption>
-    <tbody>
-      <tr><th scope="row">Email</th><td>{{ athlete.email }}</td></tr>
-      <tr><th scope="row">Телефон</th><td>{{ athlete.phone or "" }}</td></tr>
-      <tr><th scope="row">Дата рождения</th><td>{{ athlete.birth_date|page_date }}</td></tr>
-      <tr><th scope="row">Пол</th><td>{{ "Мужской" if athlete.sex == "male" else "Женский" }}</td></tr>
-      <tr><th scope="row">Вид спорта</th><td>{{ athlete.sport_name or "" }}</td></tr>
-      <tr><th scope="row">Тренер</th><td>{{ athlete.coach_name or "" }}</td></tr>
-      <tr><th scope="row">Факультет</th><td>{{ athlete.faculty or "" }}</td></tr>
-      <tr><th scope="row">Филиал</th><td>{{ athlete.branch or "" }}</td></tr>
-      <tr><th scope="row">Курс</th><td>{{ athlete.course or "" }}</td></tr>
-      <tr><th scope="row">Учебная группа</th><td>{{ athlete.study_group or "" }}</td></tr>
-      <tr><th scope="row">Номер в реестре</th><td>{{ athlete.registry_number or "" }}</td></tr>
-      {% if can_edit %}
-      <tr><th scope="row">Шифр лаборатории</th><td>{{ athlete.lab_code or "" }}</td></tr>
-      <tr><th scope="row">Группа здоровья</th><td>{{ athlete.health_group or "" }}</td></tr>
-      {% endif %}
-      <tr><th scope="row">Согласие: номер</th><td>{{ athlete.consent_paper_number or "" }}</td></tr>
-      <tr><th scope="row">Согласие: дата подписания</th><td>{{ athlete.consent_signed_at|page_date if athlete.consent_signed_at else "" }}</td></tr>
-      {% if athlete.is_minor %}
-      <tr><th scope="row">Законный представитель</th><td>{{ athlete.representative_name or "" }}</td></tr>
-      {% endif %}
-      <tr><th scope="row">Статус</th><td>{% if athlete.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает подтверждения</span>{% endif %}</td></tr>
-    </tbody>
-  </table>
+  <dl class="facts" aria-label="Данные спортсмена">
+    <div><dt>Email</dt><dd>{{ athlete.email }}</dd></div>
+    <div><dt>Телефон</dt><dd>{{ athlete.phone or "" }}</dd></div>
+    <div><dt>Дата рождения</dt><dd>{{ athlete.birth_date|page_date }}</dd></div>
+    <div><dt>Пол</dt><dd>{{ "Мужской" if athlete.sex == "male" else "Женский" }}</dd></div>
+    <div><dt>Вид спорта</dt><dd>{{ athlete.sport_name or "" }}</dd></div>
+    <div><dt>Тренер</dt><dd>{{ athlete.coach_name or "" }}</dd></div>
+    <div><dt>Институт</dt><dd>{{ athlete.faculty or "" }}</dd></div>
+    <div><dt>Филиал</dt><dd>{{ athlete.branch or "" }}</dd></div>
+    <div><dt>Курс</dt><dd>{{ athlete.course or "" }}</dd></div>
+    <div><dt>Учебная группа</dt><dd>{{ athlete.study_group or "" }}</dd></div>
+    <div><dt>Номер в реестре</dt><dd>{{ athlete.registry_number or "" }}</dd></div>
+    {% if can_edit %}
+    <div><dt>Шифр лаборатории</dt><dd>{{ athlete.lab_code or "" }}</dd></div>
+    <div><dt>Группа здоровья</dt><dd>{{ athlete.health_group or "" }}</dd></div>
+    {% endif %}
+    <div><dt>Согласие: номер</dt><dd>{{ athlete.consent_paper_number or "" }}</dd></div>
+    <div><dt>Согласие: дата подписания</dt><dd>{{ athlete.consent_signed_at|page_date if athlete.consent_signed_at else "" }}</dd></div>
+    {% if athlete.is_minor %}
+    <div><dt>Законный представитель</dt><dd>{{ athlete.representative_name or "" }}</dd></div>
+    {% endif %}
+    <div><dt>Статус</dt><dd>{% if athlete.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает подтверждения</span>{% endif %}</dd></div>
+  </dl>
   {% if can_print %}
   <p><a class="btn" href="/cabinet/print/application?athlete_id={{ athlete.id }}">Печать заявления</a></p>
   {% endif %}
@@ -49,7 +46,7 @@
       <legend>Спорт и учёба</legend>
       <div class="form-grid">
         {{ select("sport_id", "Вид спорта", sports, values, errors) }}
-        {{ field("faculty", "Факультет", values, errors) }}
+        {{ field("faculty", "Институт", values, errors) }}
         {{ field("branch", "Филиал", values, errors) }}
         {{ field("course", "Курс", values, errors, type="number", inputmode="numeric") }}
         {{ field("study_group", "Учебная группа", values, errors) }}

@@ -55,11 +55,11 @@ async def test_A9_admin_never_sees_lab_code_or_health_group(client, registrar, a
     assert saved.status_code == 303
 
     def medical(html: str) -> dict[str, str]:
-        rows = parse(html).find_all("tr")
+        rows = parse(html).find_all("div")
         return {
-            r.find("th").text.strip(): r.find("td").text.strip()
+            r.find("dt").text.strip(): r.find("dd").text.strip()
             for r in rows
-            if r.find("th") and r.find("td") and r.find("th").text.strip() in ("Шифр лаборатории", "Группа здоровья")
+            if r.find("dt") and r.find("dd") and r.find("dt").text.strip() in ("Шифр лаборатории", "Группа здоровья")
         }
 
     assert medical((await client.get(card)).text) == {"Шифр лаборатории": "LAB-SECRET-9", "Группа здоровья": "3"}

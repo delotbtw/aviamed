@@ -15,7 +15,7 @@
           {% for student in students %}
             <label class="check">
               <input type="radio" name="subject" value="{{ student.subject }}" required>
-              <span>{{ student.last_name }} {{ student.first_name }} {{ student.middle_name or "" }}, {{ student.study_group }}</span>
+              <span>{{ student.last_name }} {{ student.first_name }}{% if student.middle_name %} {{ student.middle_name }}{% endif %}, {{ student.study_group }}</span>
             </label>
           {% endfor %}
           {% if errors.get("subject") %}<small class="error" id="e-subject">{{ errors["subject"] }}</small>{% endif %}

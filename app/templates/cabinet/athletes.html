@@ -21,7 +21,7 @@
         <thead>
           <tr>
             <th scope="col">ФИО</th>
-            <th scope="col">Факультет</th>
+            <th scope="col">Институт</th>
             <th scope="col">Группа</th>
             <th scope="col">Статус</th>
             <th scope="col"><span class="visually-hidden">Действие</span></th>
@@ -31,8 +31,8 @@
           {% for a in athletes %}
           <tr>
             <td data-label="ФИО" class="ledger__title ledger__title--who">{{ a.last_name }} {{ a.first_name }}{% if a.middle_name %} {{ a.middle_name }}{% endif %}{% if not a.is_active %} <span class="tag">Неактивен</span>{% endif %}</td>
-            <td data-label="Факультет">{{ a.faculty }}</td>
-            <td data-label="Группа">{{ a.study_group }}</td>
+            <td data-label="Институт">{{ a.faculty or "" }}</td>
+            <td data-label="Группа">{{ a.study_group or "" }}</td>
             <td data-label="Статус">{% if a.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает</span>{% endif %}</td>
             <td class="ledger__actions"><a href="/cabinet/athletes/{{ a.id }}">Открыть<span class="visually-hidden"> {{ a.last_name }}</span></a></td>
           </tr>

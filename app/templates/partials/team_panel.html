@@ -25,7 +25,7 @@
       <tr>
         <td data-label="ФИО" class="ledger__title ledger__title--who">{{ m.last_name }} {{ m.first_name }}{% if m.middle_name %} {{ m.middle_name }}{% endif %}</td>
         <td data-label="Дата рождения">{{ m.birth_date|page_date }}</td>
-        <td data-label="Учебная группа">{{ m.study_group }}</td>
+        <td data-label="Учебная группа">{{ m.study_group or "" }}</td>
         <td data-label="Регистрация">{% if m.registered %}<span class="tag tag--ok">Зарегистрирован</span>{% else %}<span class="tag">Не зарегистрирован</span>{% endif %}</td>
       </tr>
       {% endfor %}

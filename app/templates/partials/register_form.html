@@ -11,9 +11,9 @@
           <div><dt>ФИО</dt><dd>{{ external.last_name }} {{ external.first_name }} {{ external.middle_name or "" }}</dd></div>
           <div><dt>Дата рождения</dt><dd>{{ external.birth_date|page_date }}</dd></div>
           <div><dt>Email</dt><dd>{{ external.email }}</dd></div>
-          <div><dt>Институт</dt><dd>{{ external.faculty }}</dd></div>
-          <div><dt>Курс</dt><dd>{{ external.course }}</dd></div>
-          <div><dt>Учебная группа</dt><dd>{{ external.study_group }}</dd></div>
+          <div><dt>Институт</dt><dd>{{ external.faculty or "" }}</dd></div>
+          <div><dt>Курс</dt><dd>{{ external.course or "" }}</dd></div>
+          <div><dt>Учебная группа</dt><dd>{{ external.study_group or "" }}</dd></div>
         </dl>
       </fieldset>
     {% else %}
@@ -48,7 +48,7 @@
         {% endif %}
         {{ field("branch", "Филиал", values, errors) }}
         {{ select("sport_id", "Вид спорта", sports, values, errors) }}
-        {{ field("lab_code", "Шифр спортсмена", values, errors, autocomplete="off") }}
+        {{ field("lab_code", "Шифр лаборатории", values, errors, autocomplete="off") }}
       </div>
     </fieldset>
     <fieldset>
