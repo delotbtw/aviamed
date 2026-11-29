@@ -10,10 +10,11 @@ services:
     ports:
       # IPv4 only on purpose: the compose network is IPv4-only, so IPv6 clients would arrive as the
       # gateway IP (172.28.0.1) and share one rate-limit bucket. To enable IPv6 later: enable_ipv6 +
-      # IPv6 subnet in networks.default, `listen [::]:80` in nginx.conf, and publish "[::]:80:80".
+      # IPv6 subnet in networks.default, `listen [::]:80` in the nginx configs, and publish "[::]:80:80".
       - "0.0.0.0:80:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/shared:/etc/nginx/shared:ro
       - ./app/static:/srv/static:ro
     depends_on:
       app:

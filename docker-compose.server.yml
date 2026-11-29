@@ -1,0 +1,48 @@
+# Server override: docker compose -f docker-compose.yml -f docker-compose.server.yml up -d
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  nginx:
+    command: ["/bin/sh", "/etc/nginx/server/start.sh"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    ports:
+      - "0.0.0.0:443:443"
+    volumes:
+      - ./nginx/server:/etc/nginx/server:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot-www:/var/www/certbot:ro
+    logging: *logging
+
+  # Renews certificates close to expiry; nginx picks them up on its periodic reload.
+  certbot:
+    image: certbot/certbot:v5.12.1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      # The initial pause keeps the certbot lock free while the first certificate is being issued.
+      - "trap exit TERM INT; sleep 10m & wait $$!; while :; do certbot renew --quiet --no-random-sleep-on-renew; sleep 12h & wait $$!; done"
+    volumes:
+      - letsencrypt:/etc/letsencrypt
+      - certbot-www:/var/www/certbot
+    restart: unless-stopped
+    logging: *logging
+
+  migrate:
+    logging: *logging
+
+  app:
+    logging: *logging
+
+  postgres:
+    logging: *logging
+
+  redis:
+    logging: *logging
+
+volumes:
+  letsencrypt:
+  certbot-www:

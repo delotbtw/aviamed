@@ -1,0 +1,19 @@
+# No certificate yet: only the ACME challenge is served, the app is never exposed over plain http.
+events {}
+
+http {
+    default_type text/plain;
+
+    server {
+        listen 80;
+        server_name ${DOMAIN};
+
+        location /.well-known/acme-challenge/ {
+            root /var/www/certbot;
+        }
+
+        location / {
+            return 404;
+        }
+    }
+}
