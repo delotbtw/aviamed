@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     Boolean,
@@ -7,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    SmallInteger,
     String,
     text,
 )
@@ -14,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import AuthorshipMixin, Base, IdMixin, TimestampMixin, enum_col
 from app.models.enums import CaseStatus, Decision, ExamResult, ExamStatus, StressProtocol
-from app.models.types import Encrypted, decimal_codec, enum_codec, int_codec, str_codec
+from app.models.types import Encrypted, decimal_codec, enum_codec, int_codec, json_codec, str_codec
 
 
 class MedicalCase(IdMixin, TimestampMixin, AuthorshipMixin, Base):
@@ -47,6 +49,16 @@ class MedicalCase(IdMixin, TimestampMixin, AuthorshipMixin, Base):
 
 class Examination(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     __tablename__ = "examinations"
+    __table_args__ = (
+        # A repeated examination is a new row; only the latest attempt of a step is current.
+        Index(
+            "uq_examinations_current",
+            "case_id",
+            "exam_type_id",
+            unique=True,
+            postgresql_where=text("is_current"),
+        ),
+    )
 
     case_id: Mapped[int] = mapped_column(ForeignKey("medical_cases.id", ondelete="RESTRICT"), index=True)
     exam_type_id: Mapped[int] = mapped_column(ForeignKey("exam_types.id", ondelete="RESTRICT"))
@@ -56,6 +68,12 @@ class Examination(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     result: Mapped[ExamResult | None] = mapped_column(Encrypted("examinations.result", enum_codec(ExamResult)))
     findings: Mapped[str | None] = mapped_column(Encrypted("examinations.findings", str_codec))
     performed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_required: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    position: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0")
+    attempt: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    is_current: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    indicators: Mapped[dict[str, Any] | None] = mapped_column(Encrypted("examinations.indicators", json_codec))
+    lab_code: Mapped[str | None] = mapped_column(Encrypted("examinations.lab_code", str_codec))
 
 
 class StressTest(IdMixin, TimestampMixin, AuthorshipMixin, Base):

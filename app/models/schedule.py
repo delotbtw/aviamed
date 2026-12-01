@@ -41,11 +41,20 @@ class Appointment(IdMixin, TimestampMixin, UpdatedByMixin, Base):
             unique=True,
             postgresql_where=text("status <> 'cancelled'"),
         ),
+        # One active appointment per route step.
+        Index(
+            "uq_appointments_step_active",
+            "case_id",
+            "exam_type_id",
+            unique=True,
+            postgresql_where=text("status IN ('booked', 'arrived')"),
+        ),
     )
 
     slot_id: Mapped[int] = mapped_column(ForeignKey("slots.id", ondelete="RESTRICT"))
     athlete_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     case_id: Mapped[int | None] = mapped_column(ForeignKey("medical_cases.id", ondelete="RESTRICT"), index=True)
+    exam_type_id: Mapped[int | None] = mapped_column(ForeignKey("exam_types.id", ondelete="RESTRICT"))
     status: Mapped[AppointmentStatus] = mapped_column(
         enum_col(AppointmentStatus, "appointment_status"), default=AppointmentStatus.BOOKED, index=True
     )

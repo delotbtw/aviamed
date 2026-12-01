@@ -41,10 +41,13 @@ class Action(StrEnum):
     APPOINTMENT_BOOK = "appointment_book"
     APPOINTMENT_CANCEL = "appointment_cancel"
     APPOINTMENT_VIEW = "appointment_view"
+    STEP_TIMES_VIEW = "step_times_view"
     CASE_OPEN = "case_open"
+    CASE_VIEW = "case_view"
     ARRIVAL_MARK = "arrival_mark"
     EXAM_RESULT_WRITE = "exam_result_write"
     STRESS_TEST_WRITE = "stress_test_write"
+    LAB_RESULT_WRITE = "lab_result_write"
     CONCLUSION_ISSUE = "conclusion_issue"
     EXAM_RESULT_VIEW = "exam_result_view"
     CLEARANCE_STATUS_VIEW = "clearance_status_view"
@@ -86,16 +89,20 @@ PERMISSIONS: dict[Action, dict[Role, Scope]] = {
     Action.REFERENCE_WRITE: {Role.ADMIN: F},
     Action.SLOT_CREATE: {Role.ADMIN: F, Role.REGISTRAR: F},
     Action.SLOT_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: OWN},
-    Action.SLOT_VIEW_FREE: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: F, Role.ATHLETE: F},
+    # Free slots name the doctor, so athletes pick a time without them (STEP_TIMES_VIEW).
+    Action.SLOT_VIEW_FREE: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: F},
+    Action.STEP_TIMES_VIEW: {Role.ATHLETE: OWN},
     Action.APPOINTMENT_BOOK: {Role.ADMIN: F, Role.REGISTRAR: Scope.PROXY, Role.ATHLETE: OWN},
     Action.APPOINTMENT_CANCEL: {Role.ADMIN: F, Role.REGISTRAR: F, Role.ATHLETE: OWN},
     Action.APPOINTMENT_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.ATHLETE: OWN},
     Action.CASE_OPEN: {Role.ADMIN: F, Role.REGISTRAR: F},
+    Action.CASE_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: Scope.PARTICIPATING, Role.ATHLETE: OWN},
     Action.ARRIVAL_MARK: {Role.REGISTRAR: F},
-    Action.EXAM_RESULT_WRITE: {Role.DOCTOR: Scope.OWN_SPECIALTY, Role.SPORTS_DOCTOR: Scope.OWN_SPECIALTY},
-    Action.STRESS_TEST_WRITE: {Role.DOCTOR: F, Role.SPORTS_DOCTOR: F},
+    Action.EXAM_RESULT_WRITE: {Role.DOCTOR: OWN},
+    Action.STRESS_TEST_WRITE: {Role.DOCTOR: OWN},
+    Action.LAB_RESULT_WRITE: {Role.REGISTRAR: F},
     Action.CONCLUSION_ISSUE: {Role.SPORTS_DOCTOR: F},
-    Action.EXAM_RESULT_VIEW: {Role.DOCTOR: Scope.PARTICIPATING, Role.SPORTS_DOCTOR: F, Role.ATHLETE: OWN},
+    Action.EXAM_RESULT_VIEW: {Role.DOCTOR: Scope.PARTICIPATING, Role.ATHLETE: OWN},
     Action.CLEARANCE_STATUS_VIEW: {
         Role.ADMIN: F,
         Role.REGISTRAR: F,

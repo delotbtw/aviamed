@@ -25,6 +25,7 @@ class ExamKind(StrEnum):
 class CaseStatus(StrEnum):
     REGISTERED = "registered"
     IN_PROGRESS = "in_progress"
+    AWAITING_APPROVAL = "awaiting_approval"
     AWAITING_CONCLUSION = "awaiting_conclusion"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
@@ -53,6 +54,7 @@ class ApprovalStatus(StrEnum):
 class ExamStatus(StrEnum):
     PENDING = "pending"
     DONE = "done"
+    ADDITIONAL = "additional"
 
 
 class ExamResult(StrEnum):
@@ -81,3 +83,4 @@ class Decision(StrEnum):
 class ProgramCode(StrEnum):
     BASE = "base"
     UMO = "umo"
+    SHORT = "short"

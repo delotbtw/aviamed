@@ -20,7 +20,8 @@ _DOCTORS = frozenset({Role.DOCTOR, Role.SPORTS_DOCTOR})
 type Transitions[S] = dict[tuple[S, S], frozenset[Actor]]
 
 CASE_TRANSITIONS: Transitions[CaseStatus] = {
-    (CaseStatus.REGISTERED, CaseStatus.IN_PROGRESS): frozenset({Role.REGISTRAR}),
+    (CaseStatus.REGISTERED, CaseStatus.IN_PROGRESS): _DOCTORS | {Role.REGISTRAR},
+    (CaseStatus.IN_PROGRESS, CaseStatus.AWAITING_APPROVAL): frozenset({SYSTEM}),
     (CaseStatus.IN_PROGRESS, CaseStatus.AWAITING_CONCLUSION): frozenset({SYSTEM}),
     (CaseStatus.AWAITING_CONCLUSION, CaseStatus.COMPLETED): frozenset({Role.SPORTS_DOCTOR}),
     (CaseStatus.REGISTERED, CaseStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),
@@ -30,8 +31,12 @@ CASE_TRANSITIONS: Transitions[CaseStatus] = {
 
 APPOINTMENT_TRANSITIONS: Transitions[AppointmentStatus] = {
     (AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED): frozenset({Role.REGISTRAR}),
-    (AppointmentStatus.ARRIVED, AppointmentStatus.DONE): _DOCTORS,
+    # The registrar closes laboratory appointments by entering their results.
+    (AppointmentStatus.BOOKED, AppointmentStatus.DONE): _DOCTORS | {Role.REGISTRAR},
+    (AppointmentStatus.ARRIVED, AppointmentStatus.DONE): _DOCTORS | {Role.REGISTRAR},
     (AppointmentStatus.BOOKED, AppointmentStatus.CANCELLED): frozenset({Role.ATHLETE, Role.REGISTRAR, Role.ADMIN}),
+    # Only cancelling the whole case releases an appointment of an athlete who has already arrived.
+    (AppointmentStatus.ARRIVED, AppointmentStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),
     (AppointmentStatus.BOOKED, AppointmentStatus.NO_SHOW): frozenset({Role.REGISTRAR, SYSTEM}),
 }
 
@@ -46,7 +51,10 @@ SLOT_TRANSITIONS: Transitions[SlotStatus] = {
 }
 
 EXAM_TRANSITIONS: Transitions[ExamStatus] = {
-    (ExamStatus.PENDING, ExamStatus.DONE): _DOCTORS,
+    # The registrar enters laboratory results, which can only complete a step.
+    (ExamStatus.PENDING, ExamStatus.DONE): _DOCTORS | {Role.REGISTRAR},
+    (ExamStatus.PENDING, ExamStatus.ADDITIONAL): _DOCTORS,
+    (ExamStatus.DONE, ExamStatus.ADDITIONAL): frozenset({Role.DIRECTOR}),
 }
 
 

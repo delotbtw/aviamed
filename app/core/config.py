@@ -57,6 +57,9 @@ class Settings(BaseSettings):
 
     mai_login: Literal["off", "demo"] = "off"
 
+    # Examination route opened for a new case: the short one or the full one.
+    route_program: Literal["short", "umo"] = "short"
+
     login_max_attempts: int = 5
     login_window_s: int = 900
     login_max_attempts_ip: int = 20
@@ -73,6 +76,7 @@ class Settings(BaseSettings):
     slot_max_minutes: int = Field(240, ge=1)
     batch_max_slots: int = Field(50, ge=1)
     batch_max_window_hours: int = Field(12, ge=1)
+    plan_max_slots: int = Field(500, ge=1)  # per multi-week schedule
     max_active_appointments: int = Field(20, ge=1)
     schedule_lock_timeout_ms: int = Field(5000, ge=1)  # 0 would mean "wait forever"
 
