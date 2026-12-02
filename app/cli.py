@@ -1,6 +1,7 @@
 """Management commands (password comes from an env variable or a prompt, never from argv):
 
 python -m app.cli create-admin --email ...      # ADMIN_PASSWORD
+python -m app.cli seed-reference                # specialties, examination types, route programs
 python -m app.cli seed-demo                     # DEMO_PASSWORD (optional), demo data only
 """
 
@@ -13,6 +14,7 @@ from collections import Counter
 from collections.abc import Awaitable, Callable
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.models  # noqa: F401  (register all mappers)
 from app.audit.service import AuditService
@@ -26,7 +28,14 @@ from app.core.security import Argon2PasswordHasher
 from app.core.uow import SqlAlchemyUnitOfWork
 from app.core.validators import check_password_policy, normalize_email
 from app.models.user import StaffProfile, User
-from app.repositories.reference import SpecialtyRepository, SportRepository
+from app.reference.catalog import CatalogSync
+from app.repositories.reference import (
+    ExamProgramItemRepository,
+    ExamProgramRepository,
+    ExamTypeRepository,
+    SpecialtyRepository,
+    SportRepository,
+)
 from app.repositories.schedule import AppointmentRepository, SlotRepository
 from app.repositories.system import AuditLogRepository, ConsentRepository, StatusHistoryRepository
 from app.repositories.user import (
@@ -90,6 +99,21 @@ async def create_admin(db: Database, email: str, password: str, last_name: str, 
         await session.commit()
 
 
+def _catalog(session: AsyncSession) -> CatalogSync:
+    return CatalogSync(
+        SpecialtyRepository(session),
+        ExamTypeRepository(session),
+        ExamProgramRepository(session),
+        ExamProgramItemRepository(session),
+    )
+
+
+async def seed_reference(db: Database) -> None:
+    async with db.sessions() as session:
+        await _catalog(session).ensure()
+        await session.commit()
+
+
 class ForeignDatabase(Exception):
     """The database holds real (non-demo) users."""
 
@@ -114,7 +138,7 @@ async def seed_demo_full(db: Database, password: str = DEMO_PASSWORD) -> DemoRes
         accounts = AccountCreator(users, CachedHasher(Argon2PasswordHasher()), uow)
         seeder = DemoSeeder(
             uow,
-            DemoReference(SportRepository(session), SpecialtyRepository(session)),
+            DemoReference(SportRepository(session), _catalog(session)),
             DemoUsers(
                 accounts,
                 users,
@@ -151,6 +175,12 @@ def _cmd_create_admin(args: argparse.Namespace) -> int:
         print(f"Error: {e}", file=sys.stderr)
         return 1
     print(f"Administrator {email} created")
+    return 0
+
+
+def _cmd_seed_reference(args: argparse.Namespace) -> int:
+    asyncio.run(run_with_database(seed_reference))
+    print("Reference catalog is up to date")
     return 0
 
 
@@ -218,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     admin.add_argument("--last-name", default="Администратор")
     admin.add_argument("--first-name", default="Системный")
     admin.set_defaults(handler=_cmd_create_admin)
+    reference = sub.add_parser("seed-reference", help="idempotently create or update the reference catalog")
+    reference.set_defaults(handler=_cmd_seed_reference)
     seed = sub.add_parser("seed-demo", help="idempotently create demo users, slots and appointments")
     seed.add_argument("--force", action="store_true", help="allow running with DEBUG=false (local stands only)")
     seed.set_defaults(handler=_cmd_seed_demo)

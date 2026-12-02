@@ -10,7 +10,18 @@ from app.core.rbac import Role
 from app.seed import DEMO_EMAILS, DEMO_PASSWORD
 from tests.seed.conftest import ROOT, run_seed
 
-TABLES = ("users", "slots", "appointments", "status_history", "audit_log", "consents", "sports", "specialties")
+TABLES = (
+    "users",
+    "slots",
+    "appointments",
+    "status_history",
+    "audit_log",
+    "consents",
+    "sports",
+    "specialties",
+    "exam_types",
+    "exam_program_items",
+)
 MSK = "Europe/Moscow"
 MSK_DAY = f"(s.start_at AT TIME ZONE '{MSK}')::date"
 TODAY = f"(now() AT TIME ZONE '{MSK}')::date"
@@ -28,7 +39,7 @@ async def test_D1_users_per_role_minimums(seeded, sql):
     assert {r["role"]: r["n"] for r in rows} == {
         Role.ADMIN.value: 1,
         Role.REGISTRAR.value: 2,
-        Role.DOCTOR.value: 5,
+        Role.DOCTOR.value: 8,
         Role.SPORTS_DOCTOR.value: 1,
         Role.DIRECTOR.value: 1,
         Role.COACH.value: 3,
@@ -36,10 +47,10 @@ async def test_D1_users_per_role_minimums(seeded, sql):
     }
 
 
-async def test_D1_doctors_have_six_specialties_and_exactly_one_sports_doctor(seeded, sql):
+async def test_D1_doctors_cover_the_specialties_and_exactly_one_sports_doctor(seeded, sql):
     docs = await sql("SELECT d.specialty_id, u.role FROM doctor_profiles d JOIN users u ON u.id = d.user_id")
-    assert len(docs) == 6
-    assert len({d["specialty_id"] for d in docs}) == 6
+    assert len(docs) == 9
+    assert len({d["specialty_id"] for d in docs}) == 8  # two therapists
     [sports_doctor] = [d for d in docs if d["role"] == Role.SPORTS_DOCTOR.value]
     [spec] = await sql("SELECT name FROM specialties WHERE id = :i", i=sports_doctor["specialty_id"])
     assert spec["name"] == "Спортивная медицина"
@@ -64,7 +75,8 @@ async def test_D1_athletes_have_profile_coach_sport_and_consent_and_coaches_are_
 
 
 async def test_D1_reference_data_is_seeded(seeded, sql):
-    from app.seed import SPECIALTIES, SPORTS
+    from app.reference.catalog import SPECIALTIES
+    from app.seed import SPORTS
 
     assert (await counts(sql))["sports"] == len(SPORTS)
     assert (await counts(sql))["specialties"] == len(SPECIALTIES)
@@ -76,7 +88,7 @@ async def test_D1_emails_follow_the_naming_scheme(seeded, sql):
     for role, n in (("admin", 1), ("registrar", 2), ("coach", 3), ("athlete", 40)):
         expected = {f"demo-{role}@example.com"} | {f"demo-{role}-{i}@example.com" for i in range(2, n + 1)}
         assert expected <= emails, role
-    assert {f"demo-doctor-{i}@example.com" for i in range(2, 7)} <= emails
+    assert {f"demo-doctor-{i}@example.com" for i in range(2, 10)} <= emails
     assert {"demo-director@example.com", "demo-sports-doctor@example.com"} <= emails
     assert "demo-doctor@example.com" not in emails
     assert all(r["email"].startswith("demo-") and r["email"].endswith("@example.com") for r in rows)
@@ -94,7 +106,7 @@ async def test_D2_every_doctor_has_past_future_and_closed_future_slots(seeded, s
             FROM doctor_profiles d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
             LEFT JOIN slots s ON s.doctor_id = d.user_id GROUP BY d.user_id"""  # noqa: S608
     )
-    assert len(rows) == 5
+    assert len(rows) == 8
     assert await sql("SELECT 1 FROM slots s JOIN users u ON u.id = s.doctor_id WHERE u.role <> 'doctor'") == []
     for r in rows:
         assert r["past"] >= 14 * 12 and r["future"] >= 14 * 12, r  # 6 hours of 30-minute slots per day
@@ -278,7 +290,7 @@ async def test_D5_cli_with_force_succeeds_and_prints_logins_by_role(db_engine, c
     assert result.returncode == 0, result.stderr
     for role in Role:
         assert DEMO_EMAILS[role] in result.stdout
-    assert (await counts(sql))["users"] == 53
+    assert (await counts(sql))["users"] == 56
     assert DEMO_PASSWORD in result.stdout  # the public default is shown
 
 
@@ -296,7 +308,7 @@ async def test_D5_cli_runs_with_debug_true_without_force(db_engine, clean_db, sq
     result = await cli("seed-demo", env={"DEBUG": "true"})
 
     assert result.returncode == 0, result.stderr
-    assert (await counts(sql))["users"] == 53
+    assert (await counts(sql))["users"] == 56
 
 
 async def test_D5_custom_demo_password_is_never_printed(db_engine, clean_db, cli):
@@ -331,7 +343,7 @@ async def test_D6_first_demo_user_of_each_role_logs_in(seeded, client, role):
 
 async def test_D6_all_demo_users_share_the_password_hash_policy(seeded, sql):
     rows = await sql("SELECT password_hash, is_active FROM users")
-    assert len(rows) == 53
+    assert len(rows) == 56
     assert all(r["is_active"] and r["password_hash"].startswith("$argon2") for r in rows)
 
 

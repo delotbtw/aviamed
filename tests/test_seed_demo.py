@@ -3,7 +3,8 @@
 from app.cli import seed_demo
 from app.core.db import Database
 from app.core.rbac import Role
-from app.seed import DEMO_EMAILS, DEMO_PASSWORD, SPECIALTIES, SPORTS
+from app.reference.catalog import SPECIALTIES
+from app.seed import DEMO_EMAILS, DEMO_PASSWORD, SPORTS
 from tests.conftest import TEST_DATABASE_URL
 
 

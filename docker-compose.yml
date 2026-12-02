@@ -20,14 +20,14 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # One-shot: applies Alembic migrations, then exits. App starts only after it succeeded.
+  # One-shot: applies Alembic migrations, updates the reference catalog, then exits. App starts only after it succeeded.
   migrate:
     build: .
     env_file: .env
     environment: &app-env
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       REDIS_URL: redis://redis:6379/0
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "alembic upgrade head && python -m app.cli seed-reference"]
     depends_on:
       postgres:
         condition: service_healthy

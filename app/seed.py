@@ -15,10 +15,21 @@ from app.core.rbac import Role
 from app.core.security import PasswordHasher
 from app.core.uow import UnitOfWork
 from app.models.enums import Sex, TrainingStage
-from app.models.reference import Specialty, Sport
+from app.models.reference import Sport
 from app.models.system import Consent
 from app.models.user import AthleteProfile, CoachProfile, DoctorProfile, StaffProfile, User
-from app.repositories.reference import SpecialtyRepository, SportRepository
+from app.reference.catalog import (
+    CARDIOLOGY,
+    FUNCTIONAL_DIAGNOSTICS,
+    LAB_DIAGNOSTICS,
+    NEUROLOGY,
+    OPHTHALMOLOGY,
+    SPORT_MEDICINE,
+    THERAPY,
+    TRAUMATOLOGY,
+    CatalogSync,
+)
+from app.repositories.reference import SportRepository
 from app.repositories.system import ConsentRepository
 from app.repositories.user import (
     AthleteProfileRepository,
@@ -44,22 +55,6 @@ SPORTS = (
     "Гимнастика",
     "Хоккей",
 )
-# Specialists of the in-depth examination (docs/06 section 4).
-SPECIALTIES = (
-    "Спортивная медицина",
-    "Терапия",
-    "Травматология и ортопедия",
-    "Хирургия",
-    "Неврология",
-    "Оториноларингология",
-    "Офтальмология",
-    "Кардиология",
-    "Акушерство и гинекология",
-    "Урология-андрология",
-    "Дерматовенерология",
-    "Стоматология",
-)
-SPORT_MEDICINE = "Спортивная медицина"
 DEMO_SPORT = "Плавание"
 DEMO_CONSENT_NUMBER = "DEMO-0001"
 CONSENT_TYPE = "personal_data_health"
@@ -89,11 +84,14 @@ REGISTRAR_NAMES: tuple[Name, ...] = (
 SPORTS_DOCTOR: tuple[Name, str] = (("Врачебный", "Виктор", "Сергеевич"), SPORT_MEDICINE)
 # (name, specialty); numbered from 2, as the first doctor account belongs to the sports doctor.
 DOCTORS: tuple[tuple[Name, str], ...] = (
-    (("Лебедева", "Марина", "Игоревна"), "Терапия"),
-    (("Орлов", "Дмитрий", "Алексеевич"), "Травматология и ортопедия"),
-    (("Соколова", "Елена", "Борисовна"), "Неврология"),
-    (("Белов", "Константин", "Юрьевич"), "Кардиология"),
-    (("Фомина", "Наталья", "Андреевна"), "Офтальмология"),
+    (("Лебедева", "Марина", "Игоревна"), THERAPY),
+    (("Орлов", "Дмитрий", "Алексеевич"), TRAUMATOLOGY),
+    (("Соколова", "Елена", "Борисовна"), NEUROLOGY),
+    (("Белов", "Константин", "Юрьевич"), CARDIOLOGY),
+    (("Фомина", "Наталья", "Андреевна"), OPHTHALMOLOGY),
+    (("Егорова", "Светлана", "Ильинична"), THERAPY),
+    (("Карпов", "Артур", "Львович"), FUNCTIONAL_DIAGNOSTICS),
+    (("Жукова", "Вера", "Степановна"), LAB_DIAGNOSTICS),
 )
 COACHES: tuple[tuple[Name, str], ...] = (
     (("Тренерова", "Татьяна", "Михайловна"), "Плавание"),
@@ -183,22 +181,18 @@ class CachedHasher:
 
 
 class DemoReference:
-    """Sports and specialties; returns name -> id maps."""
+    """Sports and the reference catalog; returns name -> id maps of sports and specialties."""
 
-    def __init__(self, sports: SportRepository, specialties: SpecialtyRepository) -> None:
+    def __init__(self, sports: SportRepository, catalog: CatalogSync) -> None:
         self.sports = sports
-        self.specialties = specialties
+        self.catalog = catalog
 
     async def ensure(self) -> tuple[dict[str, int], dict[str, int]]:
         sport_ids = {name: (await self._sport(name)).id for name in SPORTS}
-        specialty_ids = {name: (await self._specialty(name)).id for name in SPECIALTIES}
-        return sport_ids, specialty_ids
+        return sport_ids, await self.catalog.ensure()
 
     async def _sport(self, name: str) -> Sport:
         return await self.sports.get_by_name(name) or await self.sports.add(Sport(name=name))
-
-    async def _specialty(self, name: str) -> Specialty:
-        return await self.specialties.get_by_name(name) or await self.specialties.add(Specialty(name=name))
 
 
 class DemoUsers:

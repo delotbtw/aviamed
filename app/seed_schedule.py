@@ -57,7 +57,10 @@ class DemoActors:
 
 
 class DemoSlots:
-    """Slot grid of every doctor for [today - 14, today + 14] in the local zone; idempotent by (doctor, start)."""
+    """Slot grid of every doctor for [today - 14, today + 14] in the local zone.
+
+    Idempotent: a cell overlapping any existing slot of the doctor (seeded or created by hand) is skipped.
+    """
 
     def __init__(
         self,
@@ -81,8 +84,8 @@ class DemoSlots:
         grid = self._grid(today)
         created = 0
         for position, doctor_id in enumerate(doctor_ids):
-            existing = {s.start_at for s in await self.slots.overlapping(doctor_id, grid[0][0], grid[-1][1])}
-            new = [cell for cell in grid if cell[0] not in existing]
+            taken = await self.slots.overlapping(doctor_id, grid[0][0], grid[-1][1])
+            new = [(s, e, day, i) for s, e, day, i in grid if not any(t.start_at < e and t.end_at > s for t in taken)]
             slots = [
                 Slot(doctor_id=doctor_id, start_at=s, end_at=e, status=SlotStatus.FREE, created_by=admin_id)
                 for s, e, _, _ in new

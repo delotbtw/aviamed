@@ -1,5 +1,6 @@
 from sqlalchemy import select
 
+from app.models.enums import ProgramCode
 from app.models.reference import ExamProgram, ExamProgramItem, ExamType, Specialty, Sport
 from app.repositories.base import BaseRepository
 
@@ -21,9 +22,15 @@ class SpecialtyRepository(BaseRepository[Specialty]):
 class ExamTypeRepository(BaseRepository[ExamType]):
     model = ExamType
 
+    async def get_by_code(self, code: str) -> ExamType | None:
+        return await self.session.scalar(select(ExamType).where(ExamType.code == code))
+
 
 class ExamProgramRepository(BaseRepository[ExamProgram]):
     model = ExamProgram
+
+    async def get_by_code(self, code: ProgramCode) -> ExamProgram | None:
+        return await self.session.scalar(select(ExamProgram).where(ExamProgram.code == code))
 
 
 class ExamProgramItemRepository(BaseRepository[ExamProgramItem]):
