@@ -2,6 +2,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.audit.service import AuditService
 from app.auth.tokens import TokenService
+from app.cases.service import CaseService
 from app.core.crypto import identity_fingerprint
 from app.core.exceptions import Conflict, NotFound, PermissionDenied
 from app.core.rbac import Action, Role, Scope, scope_for
@@ -98,6 +99,7 @@ class AthleteRegistrationService:
         athletes: AthleteProfileRepository,
         consents: ConsentRepository,
         audit: AuditService,
+        cases: CaseService,
     ) -> None:
         self.uow = uow
         self.accounts = accounts
@@ -105,6 +107,7 @@ class AthleteRegistrationService:
         self.athletes = athletes
         self.consents = consents
         self.audit = audit
+        self.cases = cases
 
     async def register(self, data: AthleteRegister, actor: User, ip: str | None = None) -> User:
         await self.references.sport(data.sport_id)
@@ -151,6 +154,7 @@ class AthleteRegistrationService:
                 raise
             await self.uow.rollback()  # undo user + profile too; the session is unusable after a failed flush
             raise Conflict("Consent paper number is already used") from None
+        await self.cases.open_for(user.id, actor, ip)
         await self.audit.log(user_id=actor.id, action="athlete_register", entity_type="user", entity_id=user.id, ip=ip)
         await self.audit.log(
             user_id=actor.id, action="consent_create", entity_type="consent", entity_id=consent.id, ip=ip

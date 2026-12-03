@@ -75,6 +75,23 @@ def parse_offset(text: str | None) -> int:
         return 0
 
 
+def cursor_of(start_at: datetime, slot_id: int) -> str:
+    return f"{start_at.isoformat()}_{slot_id}"
+
+
+def parse_cursor(text: str | None) -> tuple[datetime, int] | None:
+    """(start_at, id) of the last row already shown; anything malformed is None."""
+    moment, _, number = (text or "").rpartition("_")
+    slot_id = parse_id(number)
+    try:
+        start_at = datetime.fromisoformat(moment)
+    except ValueError:
+        return None
+    if slot_id is None or start_at.tzinfo is None:
+        return None
+    return start_at, slot_id
+
+
 def read_day(text: str) -> tuple[date | None, str | None]:
     """(day, None) for a real date inside the API's range, otherwise (None, message)."""
     day = parse_page_date(text)

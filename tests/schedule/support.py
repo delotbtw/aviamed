@@ -87,10 +87,20 @@ async def post_batch(client: AsyncClient, actor, start: datetime, end: datetime,
     return await client.post("/schedule/slots/batch", json=body, headers=actor.headers)
 
 
+_proxy: list = []
+
+
+def set_proxy(registrar) -> None:
+    _proxy[:] = [registrar]
+
+
 async def book(client: AsyncClient, actor, slot_id: int, athlete=None, **extra):
-    """Athletes book themselves (no athlete_id); registrar and admin pass the athlete explicitly."""
+    """Books a slot by id. Athletes cannot do that themselves, so for them the registrar sends the request."""
     body: dict = {"slot_id": slot_id, **extra}
-    if actor.role is not Role.ATHLETE:
+    if actor.role is Role.ATHLETE:
+        athlete, actor = actor, _proxy[0]
+        body.setdefault("athlete_id", athlete.id)
+    else:
         assert athlete is not None, "registrar/admin must name the athlete"
         body["athlete_id"] = athlete.id
     return await client.post("/schedule/appointments", json=body, headers=actor.headers)

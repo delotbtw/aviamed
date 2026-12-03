@@ -7,7 +7,7 @@ from tests.conftest import UserInfo
 from tests.helpers import STRONG_PASSWORD
 from tests.pages.dom import parse
 from tests.registration.forms import register_form, roster_row
-from tests.schedule.support import at, book
+from tests.schedule.support import at, book, set_proxy
 
 REGISTER = "/register"
 TEAM = "/cabinet/team"
@@ -49,6 +49,7 @@ async def test_A7_athlete_from_a_coach_list_is_approved_and_only_that_coach_sees
 async def test_A8_A9_pending_athlete_signs_in_but_books_only_after_registrar_approval(
     client, clock, coach, registrar, doctor, sport, make_slot, web_session, sql
 ):
+    set_proxy(registrar)
     slot = await make_slot(doctor, at(10))
 
     resp = await client.post(REGISTER, data=register_form(sport))

@@ -34,6 +34,12 @@ def slot_owner_id(actor: User, requested: int | None) -> int:
     return requested
 
 
+def require_slot_booker(actor: User) -> None:
+    """A slot names its doctor, so only those who may see free slots book by slot id."""
+    if actor.role not in roles_for(Action.SLOT_VIEW_FREE):
+        raise PermissionDenied("Athletes book by examination and time")
+
+
 def appointment_athlete_id(actor: User, requested: int | None) -> int:
     """Athlete: only himself. Registrar and admin: name the athlete."""
     if actor.role is Role.ATHLETE:

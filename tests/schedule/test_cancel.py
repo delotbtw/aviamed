@@ -11,7 +11,7 @@ SLOTS = "/schedule/slots"
 
 
 async def test_N1_athlete_cancels_own_appointment_before_the_start(
-    client, clock, athlete, doctor, make_slot, make_booking, sql
+    client, registrar, clock, athlete, doctor, make_slot, make_booking, sql
 ):
     slot_id = await make_slot(doctor, at(10))
     appointment_id = await make_booking(slot_id, athlete)
@@ -23,7 +23,7 @@ async def test_N1_athlete_cancels_own_appointment_before_the_start(
     [row] = await sql("SELECT status, cancelled_at FROM appointments WHERE id = :i", i=appointment_id)
     assert row["status"] == "cancelled" and row["cancelled_at"] == clock.now()
     assert (await sql("SELECT status FROM slots WHERE id = :i", i=slot_id))[0]["status"] == "free"
-    assert slot_id in ids(await client.get(SLOTS, headers=athlete.headers))
+    assert slot_id in ids(await client.get(SLOTS, headers=registrar.headers))
 
 
 async def test_N2_same_athlete_books_the_slot_again(client, clock, athlete, doctor, make_slot, make_booking, sql):
@@ -183,7 +183,7 @@ async def test_N5_slot_freed_by_staff_during_the_slot_is_not_bookable(
 
     assert (await sql("SELECT status FROM slots"))[0]["status"] == "free"
     assert resp.status_code == 409 and resp.json()["detail"] == "Slot has already started"
-    assert slot_id not in ids(await client.get(SLOTS, headers=athlete2.headers))
+    assert slot_id not in ids(await client.get(SLOTS, headers=registrar.headers))
 
 
 @pytest.mark.parametrize("state", ["arrived", "done", "no_show"])

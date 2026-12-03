@@ -94,13 +94,17 @@ async def test_unknown_body_fields_are_422(client, clock, registrar, sql, url, b
     assert await sql("SELECT id FROM slots") == []
 
 
-async def test_unknown_booking_field_and_query_parameter_are_422(client, clock, athlete, doctor, make_slot, sql):
+async def test_unknown_booking_field_and_query_parameter_are_422(
+    client, registrar, clock, athlete, doctor, make_slot, sql
+):
     slot_id = await make_slot(doctor, at(10))
 
     booked = await client.post(
-        "/schedule/appointments", json={"slot_id": slot_id, "status": "arrived"}, headers=athlete.headers
+        "/schedule/appointments",
+        json={"slot_id": slot_id, "athlete_id": athlete.id, "status": "arrived"},
+        headers=registrar.headers,
     )
-    listed = await client.get("/schedule/slots", params={"from_": "2026-11-03"}, headers=athlete.headers)
+    listed = await client.get("/schedule/slots", params={"from_": "2026-11-03"}, headers=registrar.headers)
 
     assert booked.status_code == 422 and listed.status_code == 422
     assert await sql("SELECT id FROM appointments") == []

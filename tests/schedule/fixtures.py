@@ -14,7 +14,7 @@ from sqlalchemy import select
 from app.core.config import get_settings
 from app.core.rbac import Role
 from app.main import app
-from tests.schedule.support import NOW, FakeClock, assert_schedule_invariants, at, book
+from tests.schedule.support import NOW, FakeClock, assert_schedule_invariants, at, book, set_proxy
 
 
 @pytest.fixture
@@ -103,8 +103,9 @@ async def make_slot(sql):
 
 
 @pytest_asyncio.fixture
-async def make_booking(client):
-    """Books through the API (athlete books themselves) and returns the appointment id."""
+async def make_booking(client, registrar):
+    """Books a slot through the API and returns the appointment id (for an athlete the registrar sends it)."""
+    set_proxy(registrar)
 
     async def go(slot_id: int, athlete, **extra) -> int:
         resp = await book(client, athlete, slot_id, **extra)

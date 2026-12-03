@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from app.audit.service import AuditService
 from app.core.clock import Clock
 from app.core.config import Settings
@@ -7,10 +9,21 @@ from app.core.uow import UnitOfWork
 from app.models.enums import AppointmentStatus, SlotStatus
 from app.models.schedule import Appointment, Slot
 from app.models.user import User
-from app.repositories.schedule import AppointmentRepository, SlotRepository
+from app.repositories.schedule import (
+    AppointmentRepository,
+    BookingStep,
+    RouteStepRepository,
+    SlotRepository,
+)
 from app.repositories.user import UserRepository
-from app.schedule.access import appointment_athlete_id
-from app.schedule.exceptions import INVALID_APPOINTMENT_STATUS, SLOT_STARTED, AppointmentConflict, SlotTaken
+from app.schedule.access import appointment_athlete_id, require_slot_booker
+from app.schedule.exceptions import (
+    INVALID_APPOINTMENT_STATUS,
+    SLOT_STARTED,
+    AppointmentConflict,
+    NoFreeTime,
+    SlotTaken,
+)
 from app.schedule.policy import BookingPolicy
 from app.schedule.schemas import AppointmentCreate
 from app.services.status import APPOINTMENT_TRANSITIONS, SLOT_TRANSITIONS, StatusChanger
@@ -19,8 +32,8 @@ from app.services.status import APPOINTMENT_TRANSITIONS, SLOT_TRANSITIONS, Statu
 class BookingService:
     """Booking and cancelling an appointment: appointment + slot + status_history + audit in one transaction.
 
-    Lock order: users (athlete) -> slots -> appointments -> medical_cases. Authorization that depends on
-    immutable data (role, owner) runs before the locks, state checks run under them.
+    Lock order: users (athlete) -> slots (by id) -> appointments -> medical_cases -> examinations. Authorization
+    that depends on immutable data (role, owner) runs before the locks, state checks run under them.
     """
 
     def __init__(
@@ -29,6 +42,7 @@ class BookingService:
         users: UserRepository,
         slots: SlotRepository,
         appointments: AppointmentRepository,
+        steps: RouteStepRepository,
         policy: BookingPolicy,
         status: StatusChanger,
         audit: AuditService,
@@ -39,6 +53,7 @@ class BookingService:
         self.users = users
         self.slots = slots
         self.appointments = appointments
+        self.steps = steps
         self.policy = policy
         self.status = status
         self.audit = audit
@@ -46,32 +61,79 @@ class BookingService:
         self.settings = settings
 
     async def book(self, data: AppointmentCreate, actor: User, ip: str | None = None) -> Appointment:
+        """Booking a chosen slot (staff): the route step is named or guessed from the doctor's specialty."""
+        require_slot_booker(actor)
         athlete_id = appointment_athlete_id(actor, data.athlete_id)
-        await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)
-
-        athlete = await self.users.get_for_update(athlete_id)  # serializes bookings of one athlete
-        if athlete is None or athlete.role is not Role.ATHLETE or not athlete.is_active:
-            raise InvalidInput("athlete_id must point at an active athlete")
-        await self.policy.check_approved(athlete_id)
+        await self._lock_athlete(athlete_id)
         slot = await self.slots.get_locked(data.slot_id)
         if slot is None:
             raise NotFound("Slot not found")
         await self.policy.check_slot(slot)
-        if data.case_id is not None:
-            await self.policy.check_case(data.case_id, athlete_id)
+        step = await self.policy.step_for_slot(athlete_id, slot, data.exam_type_id, data.case_id)
+        return await self._create(athlete_id, slot, step, data.case_id, actor, ip)
+
+    async def book_step(
+        self, exam_type_id: int, start_at: datetime, athlete_id: int | None, actor: User, ip: str | None = None
+    ) -> Appointment:
+        """Booking a route step by time: any free slot of a suitable doctor is taken.
+
+        NoFreeTime is raised after a rollback: objects loaded before the call (the actor) are expired by then.
+        """
+        athlete_id = appointment_athlete_id(actor, athlete_id)
+        await self._lock_athlete(athlete_id)
+        step = await self.policy.open_step(athlete_id, exam_type_id)
+        slot = await self._take_free_slot(step, start_at)
+        if slot is None:
+            await self.uow.rollback()
+            raise NoFreeTime
+        await self.policy.check_slot(slot)
+        return await self._create(athlete_id, slot, step, None, actor, ip)
+
+    async def _lock_athlete(self, athlete_id: int) -> None:
+        await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)
+        athlete = await self.users.get_for_update(athlete_id)  # serializes bookings of one athlete
+        if athlete is None or athlete.role is not Role.ATHLETE or not athlete.is_active:
+            raise InvalidInput("athlete_id must point at an active athlete")
+        await self.policy.check_approved(athlete_id)
+
+    async def _take_free_slot(self, step: BookingStep, start_at: datetime) -> Slot | None:
+        """Locks the candidates one by one in id order. A slot lost to someone else gives way to the next one;
+        skipping locked rows instead would refuse a time that is about to be released."""
+        if step.specialty_id is None:
+            return None
+        for slot_id in await self.steps.free_slot_ids(step.specialty_id, start_at):
+            slot = await self.slots.get_locked(slot_id)
+            if slot is not None and slot.status is SlotStatus.FREE and slot.start_at == start_at:
+                return slot
+        return None
+
+    async def _create(
+        self,
+        athlete_id: int,
+        slot: Slot,
+        step: BookingStep | None,
+        case_id: int | None,
+        actor: User,
+        ip: str | None,
+    ) -> Appointment:
+        if step is not None:
+            await self.policy.check_step(step, athlete_id)
+        elif case_id is not None:
+            await self.policy.check_case(case_id, athlete_id)
         await self.policy.check_athlete_capacity(athlete_id, slot)
 
         appointment = Appointment(
             slot_id=slot.id,
             athlete_id=athlete_id,
-            case_id=data.case_id,
+            case_id=step.case_id if step else case_id,
+            exam_type_id=step.exam_type_id if step else None,
             status=AppointmentStatus.BOOKED,
             created_by=actor.id,
             updated_by=actor.id,
         )
         try:
             await self.appointments.add(appointment)
-        except SlotTaken:  # the slot lock was bypassed: the partial unique index decides
+        except (SlotTaken, AppointmentConflict):  # a lock was bypassed: the partial unique indexes decide
             await self.uow.rollback()
             raise
         await self.status.created(

@@ -2,22 +2,26 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Select, and_, func, literal, select
+from sqlalchemy import Select, and_, exists, func, literal, select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.rbac import Role
-from app.models.enums import AppointmentStatus, SlotStatus
-from app.models.reference import Specialty
+from app.models.enums import AppointmentStatus, CaseStatus, ExamStatus, SlotStatus
+from app.models.medical import Examination, MedicalCase
+from app.models.reference import ExamType, Specialty
 from app.models.schedule import Appointment, Slot
 from app.models.user import AthleteProfile, DoctorProfile, User
 from app.repositories.base import BaseRepository, domain_errors, violated_constraint
-from app.schedule.exceptions import SlotOverlap, SlotTaken
+from app.schedule.exceptions import SlotOverlap, SlotTaken, StepAlreadyBooked
 
 OVERLAP_CONSTRAINT = "ex_slots_no_overlap"
 ACTIVE_SLOT_INDEX = "uq_appointments_slot_active"
+ACTIVE_STEP_INDEX = "uq_appointments_step_active"
 ACTIVE_APPOINTMENTS = (AppointmentStatus.BOOKED, AppointmentStatus.ARRIVED)
+OPEN_CASE_STATUSES = (CaseStatus.REGISTERED, CaseStatus.IN_PROGRESS)
+BOOKABLE_STEP_STATUSES = (ExamStatus.PENDING, ExamStatus.ADDITIONAL)
 _SLOT_FOR_NO_KEY_UPDATE = {"key_share": True}
 
 
@@ -71,13 +75,29 @@ class AppointmentRepository(BaseRepository[Appointment]):
     model = Appointment
 
     async def add(self, obj: Appointment) -> Appointment:
-        """Insert; the partial unique index is the last word on double booking (SlotTaken). The caller rolls back."""
+        """Insert; the partial unique indexes are the last word on double booking of a slot (SlotTaken) or of a
+        route step (StepAlreadyBooked). The caller rolls back."""
         try:
             return await super().add(obj)
         except IntegrityError as e:
-            if violated_constraint(e) != ACTIVE_SLOT_INDEX:
-                raise
-            raise SlotTaken from None
+            constraint = violated_constraint(e)
+            if constraint == ACTIVE_SLOT_INDEX:
+                raise SlotTaken from None
+            if constraint == ACTIVE_STEP_INDEX:
+                raise StepAlreadyBooked from None
+            raise
+
+    async def has_active_step(self, case_id: int, exam_type_id: int) -> bool:
+        stmt = (
+            select(Appointment.id)
+            .where(
+                Appointment.case_id == case_id,
+                Appointment.exam_type_id == exam_type_id,
+                Appointment.status.in_(ACTIVE_APPOINTMENTS),
+            )
+            .limit(1)
+        )
+        return await self.session.scalar(stmt) is not None
 
     async def find(self, appointment_id: int, *, athlete_id: int | None = None) -> Appointment | None:
         """Unlocked read. With `athlete_id` the query itself is restricted to that athlete's rows: a foreign
@@ -113,6 +133,100 @@ class AppointmentRepository(BaseRepository[Appointment]):
         return await self.session.scalar(stmt) is not None
 
 
+# --------------------------------------------------------------------------- route steps (booking side)
+
+
+@dataclass(frozen=True, slots=True)
+class BookingStep:
+    case_id: int
+    exam_type_id: int
+    specialty_id: int | None
+    status: ExamStatus
+
+
+class RouteStepRepository:
+    """What booking needs to know about the current steps of an athlete's open case."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    @staticmethod
+    def _current_steps(athlete_id: int, case_id: int | None) -> Select:
+        stmt = (
+            select(Examination.case_id, Examination.exam_type_id, ExamType.specialty_id, Examination.status)
+            .join(MedicalCase, MedicalCase.id == Examination.case_id)
+            .join(ExamType, ExamType.id == Examination.exam_type_id)
+            .where(
+                MedicalCase.athlete_id == athlete_id,
+                MedicalCase.status.in_(OPEN_CASE_STATUSES),
+                Examination.is_current.is_(True),
+            )
+        )
+        if case_id is not None:
+            stmt = stmt.where(MedicalCase.id == case_id)
+        return stmt
+
+    async def find(self, athlete_id: int, exam_type_id: int, *, case_id: int | None = None) -> BookingStep | None:
+        """The step in the newest open case that has it, whatever its status."""
+        stmt = (
+            self._current_steps(athlete_id, case_id)
+            .where(Examination.exam_type_id == exam_type_id)
+            .order_by(MedicalCase.id.desc())
+            .limit(1)
+        )
+        row = (await self.session.execute(stmt)).first()
+        return BookingStep(*row) if row else None
+
+    async def unbooked(self, athlete_id: int, specialty_id: int, *, case_id: int | None = None) -> list[BookingStep]:
+        """Steps of one specialty that still wait for an appointment."""
+        booked = exists().where(
+            Appointment.case_id == Examination.case_id,
+            Appointment.exam_type_id == Examination.exam_type_id,
+            Appointment.status.in_(ACTIVE_APPOINTMENTS),
+        )
+        stmt = (
+            self._current_steps(athlete_id, case_id)
+            .where(ExamType.specialty_id == specialty_id, Examination.status.in_(BOOKABLE_STEP_STATUSES), ~booked)
+            .order_by(Examination.position, Examination.id)
+        )
+        return [BookingStep(*row) for row in (await self.session.execute(stmt)).all()]
+
+    async def lock_status(self, case_id: int, exam_type_id: int) -> ExamStatus | None:
+        """FOR NO KEY UPDATE on the current attempt of the step; returns its status."""
+        stmt = (
+            select(Examination.status)
+            .where(
+                Examination.case_id == case_id,
+                Examination.exam_type_id == exam_type_id,
+                Examination.is_current.is_(True),
+            )
+            .with_for_update(**_SLOT_FOR_NO_KEY_UPDATE)
+        )
+        with domain_errors():
+            return await self.session.scalar(stmt)
+
+    async def doctor_specialty(self, doctor_id: int) -> int | None:
+        stmt = select(DoctorProfile.specialty_id).where(DoctorProfile.user_id == doctor_id)
+        return await self.session.scalar(stmt)
+
+    async def free_slot_ids(self, specialty_id: int, start_at: datetime) -> list[int]:
+        """Unlocked candidates: free slots of active doctors of the specialty starting exactly at `start_at`."""
+        stmt = (
+            select(Slot.id)
+            .join(User, User.id == Slot.doctor_id)
+            .join(DoctorProfile, DoctorProfile.user_id == Slot.doctor_id)
+            .where(
+                Slot.status == SlotStatus.FREE,
+                Slot.start_at == start_at,
+                User.is_active.is_(True),
+                User.role == Role.DOCTOR,
+                DoctorProfile.specialty_id == specialty_id,
+            )
+            .order_by(Slot.id)
+        )
+        return list(await self.session.scalars(stmt))
+
+
 # --------------------------------------------------------------------------- read side (list projections)
 
 
@@ -126,6 +240,7 @@ class SlotCriteria:
     starts_from: datetime | None = None  # inclusive
     starts_before: datetime | None = None  # exclusive
     starts_until: datetime | None = None  # inclusive
+    after: tuple[datetime, int] | None = None  # (start_at, id) of the last row already shown
 
 
 @dataclass(frozen=True, slots=True)
@@ -189,6 +304,8 @@ class ScheduleReadRepository:
             stmt = stmt.where(Slot.start_at < c.starts_before)
         if c.starts_until is not None:
             stmt = stmt.where(Slot.start_at <= c.starts_until)
+        if c.after is not None:
+            stmt = stmt.where(tuple_(Slot.start_at, Slot.id) > tuple_(*c.after))
         return stmt
 
     async def free_slots(self, c: SlotCriteria, *, limit: int, offset: int) -> list[Any]:
@@ -208,6 +325,23 @@ class ScheduleReadRepository:
         )
         stmt = self._filter_slots(stmt, c).order_by(Slot.start_at, Slot.id).limit(limit).offset(offset)
         return list((await self.session.execute(stmt)).all())
+
+    async def free_times(self, c: SlotCriteria, *, limit: int, offset: int) -> list[datetime]:
+        """Distinct start times of the free slots; nothing about who receives at that time."""
+        doctor = aliased(User)
+        stmt = (
+            select(Slot.start_at)
+            .join(doctor, doctor.id == Slot.doctor_id)
+            .join(DoctorProfile, DoctorProfile.user_id == Slot.doctor_id)
+            .where(
+                Slot.status == literal(SlotStatus.FREE.value, literal_execute=True),
+                doctor.is_active.is_(True),
+                doctor.role == Role.DOCTOR,
+            )
+            .distinct()
+        )
+        stmt = self._filter_slots(stmt, c).order_by(Slot.start_at).limit(limit).offset(offset)
+        return list(await self.session.scalars(stmt))
 
     async def managed_slots(self, c: SlotCriteria, *, limit: int, offset: int) -> list[Any]:
         """Slots of any status with the active appointment (if any) and the athlete's name."""
@@ -242,6 +376,8 @@ class ScheduleReadRepository:
                 Appointment.slot_id,
                 Appointment.athlete_id,
                 Appointment.case_id,
+                Appointment.exam_type_id,
+                ExamType.name.label("exam_name"),
                 Appointment.cancelled_at,
                 Slot.start_at,
                 Slot.end_at,
@@ -260,6 +396,7 @@ class ScheduleReadRepository:
             .join(DoctorProfile, DoctorProfile.user_id == Slot.doctor_id)
             .join(Specialty, Specialty.id == DoctorProfile.specialty_id)
             .join(athlete, athlete.id == Appointment.athlete_id)
+            .outerjoin(ExamType, ExamType.id == Appointment.exam_type_id)
         )
         if c.appointment_id is not None:
             stmt = stmt.where(Appointment.id == c.appointment_id)

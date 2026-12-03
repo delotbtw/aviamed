@@ -50,7 +50,7 @@ async def test_S1_slot_close_and_reopen(client, registrar, clock, doctor, make_s
     assert_no_private_values([closed, reopened])
 
 
-@pytest.mark.parametrize("role", [Role.ATHLETE, Role.REGISTRAR, Role.ADMIN])
+@pytest.mark.parametrize("role", [Role.REGISTRAR, Role.ADMIN])
 async def test_S1_book_is_audited_with_the_actor_not_the_athlete(
     client, clock, users_by_role, athlete, doctor, make_slot, audit, role
 ):
@@ -91,7 +91,7 @@ async def test_S1_cancel_arrive_and_no_show(
     assert_no_private_values(rows)
 
 
-async def test_S2_booking_history(client, clock, athlete, doctor, make_slot, sql):
+async def test_S2_booking_history(client, clock, registrar, athlete, doctor, make_slot, sql):
     slot_id = await make_slot(doctor, at(10))
 
     resp = await book(client, athlete, slot_id)
@@ -102,8 +102,8 @@ async def test_S2_booking_history(client, clock, athlete, doctor, make_slot, sql
     )
     assert sorted(map(tuple, (r.values() for r in rows)), key=str) == sorted(
         [
-            ("appointment", appointment_id, None, "booked", athlete.id),
-            ("slot", slot_id, "free", "booked", athlete.id),
+            ("appointment", appointment_id, None, "booked", registrar.id),
+            ("slot", slot_id, "free", "booked", registrar.id),
         ],
         key=str,
     )

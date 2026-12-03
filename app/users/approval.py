@@ -3,6 +3,7 @@
 from typing import Any
 
 from app.audit.service import AuditService
+from app.cases.service import CaseService
 from app.core.clock import Clock
 from app.core.crypto import identity_fingerprint, lab_fingerprint
 from app.core.exceptions import Conflict, NotFound, PermissionDenied
@@ -47,7 +48,7 @@ def _require(action: Action, actor: User) -> Scope:
 
 
 class AthleteCardService:
-    """Lock order: users (athlete) -> athlete_profiles -> coach_roster."""
+    """Lock order: users (athlete) -> athlete_profiles -> coach_roster; approval then inserts a new case."""
 
     def __init__(
         self,
@@ -60,6 +61,7 @@ class AthleteCardService:
         status: StatusChanger,
         audit: AuditService,
         clock: Clock,
+        cases: CaseService,
     ) -> None:
         self.uow = uow
         self.users = users
@@ -70,6 +72,7 @@ class AthleteCardService:
         self.status = status
         self.audit = audit
         self.clock = clock
+        self.cases = cases
 
     async def list_athletes(self, actor: User, query: AthletesQuery) -> list[AthleteListItem]:
         if _require(Action.ATHLETE_CARD_VIEW, actor) is Scope.OWN:
@@ -152,6 +155,7 @@ class AthleteCardService:
             actor=actor.role,
             actor_id=actor.id,
         )
+        await self.cases.open_for(athlete_id, actor, ip)
         await self.audit.log(
             user_id=actor.id, action="athlete_approve", entity_type="user", entity_id=athlete_id, ip=ip
         )

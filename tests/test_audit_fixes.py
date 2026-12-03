@@ -125,7 +125,7 @@ async def test_R1_row_after_close_keeps_the_doctor_cell_for_admin_and_registrar(
 
 @pytest.mark.parametrize("role", [Role.ATHLETE, Role.COACH])
 async def test_R4_managed_slots_are_refused_to_roles_without_slot_view(role):
-    service = ScheduleQueryService(MagicMock(), MagicMock(), MagicMock(), MagicMock())
+    service = ScheduleQueryService(MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock())
     actor = User(id=1, role=role)
 
     with pytest.raises(PermissionDenied):

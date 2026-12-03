@@ -66,7 +66,30 @@ class AppointmentCreate(BaseModel):
 
     slot_id: Id
     case_id: Id | None = None
-    athlete_id: Id | None = None  # registrar/admin book for an athlete; athlete: always self
+    athlete_id: Id | None = None  # registrar/admin book for an athlete
+    exam_type_id: Id | None = None  # which route step; guessed when only one suits the doctor
+
+
+class StepAppointmentCreate(BaseModel):
+    """Booking a route step by time: the system picks the doctor."""
+
+    model_config = Request
+
+    exam_type_id: Id
+    start_at: AwareDatetime
+    athlete_id: Id | None = None  # registrar/admin: required; athlete: always self
+
+
+class AthleteAppointmentRead(BaseModel):
+    id: int
+    status: AppointmentStatus
+    start_at: datetime
+    exam_type_id: int
+    case_id: int
+
+
+class FreeTime(BaseModel):
+    start_at: datetime
 
 
 class AppointmentRead(BaseModel):
@@ -93,6 +116,33 @@ class AppointmentListItem(BaseModel):
     case_id: int | None
     cancelled_at: datetime | None
     doctor_active: bool
+
+
+class AthleteAppointmentItem(BaseModel):
+    """An appointment as the athlete sees it: nothing that identifies the doctor or the slot."""
+
+    id: int
+    status: AppointmentStatus
+    start_at: datetime
+    end_at: datetime
+    specialty: str
+    cabinet: str | None
+    exam_type_id: int | None
+    exam_name: str | None
+    athlete_id: int
+    athlete_name: str
+    case_id: int | None
+    cancelled_at: datetime | None
+
+
+class TimesQuery(BaseModel):
+    model_config = Request
+
+    exam_type_id: Id
+    date_from: QueryDate | None = None
+    date_to: QueryDate | None = None
+    limit: Limit = 200
+    offset: Offset = 0
 
 
 class FreeSlotsQuery(BaseModel):

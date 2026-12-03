@@ -53,14 +53,14 @@
 {% endmacro %}
 
 {% macro appointment_unit(row, staff, error=none, focus=false) %}
-  {% set columns = 8 if staff else 7 %}
+  {% set columns = 8 if staff else 6 %}
   <tbody>
     {% if row %}
       {% set a = row.item %}
       {% set when = a.start_at|local_date ~ " " ~ a.start_at|local_time %}
-      {% set who = a.athlete_name if staff else a.doctor_name %}
+      {% set who = a.athlete_name if staff else (a.exam_name or a.specialty) %}
       {% set prompts = {
-        "cancel": ("Отменить запись: " ~ a.athlete_name if staff else "Отменить запись к врачу " ~ a.doctor_name) ~ ", " ~ when ~ "?",
+        "cancel": "Отменить запись: " ~ who ~ ", " ~ when ~ "?",
         "no-show": "Отметить неявку: " ~ a.athlete_name ~ "?"} %}
       {% set labels = {"arrive": "Пришёл", "no-show": "Не пришёл", "cancel": "Отменить"} %}
       <tr id="appt-{{ a.id }}" data-status="{{ a.status }}"{% if focus %} tabindex="-1" data-focus{% endif %}
@@ -68,8 +68,8 @@
         <td data-label="Дата" class="ledger__when ledger__title">{{ a.start_at|local_date }}</td>
         <td data-label="Время" class="ledger__when ledger__title">{{ a.start_at|local_time }}–{{ a.end_at|local_time }}</td>
         {% if staff %}<td data-label="Спортсмен" class="ledger__title ledger__title--who">{{ a.athlete_name }}</td>{% endif %}
-        <td data-label="Врач"{% if not staff %} class="ledger__title ledger__title--who"{% endif %}>{{ a.doctor_name }}{% if not a.doctor_active %} <small class="hint">врач не принимает</small>{% endif %}</td>
-        <td data-label="Специальность">{{ a.specialty }}</td>
+        {% if staff %}<td data-label="Врач">{{ a.doctor_name }}{% if not a.doctor_active %} <small class="hint">врач не принимает</small>{% endif %}</td>{% endif %}
+        <td data-label="Специальность"{% if not staff %} class="ledger__title ledger__title--who"{% endif %}>{{ a.specialty }}</td>
         <td data-label="Кабинет">{{ a.cabinet or "нет" }}</td>
         <td data-label="Статус"><span class="tag{{ {'booked': ' tag--accent', 'arrived': ' tag--ok', 'done': ' tag--ok', 'no_show': ' tag--no'}.get(a.status, '') }}">{{ appointment_labels[a.status] }}</span></td>
         <td class="ledger__actions">
@@ -99,7 +99,7 @@
         <th scope="col">Дата</th>
         <th scope="col">Время</th>
         {% if staff %}<th scope="col">Спортсмен</th>{% endif %}
-        <th scope="col">Врач</th>
+        {% if staff %}<th scope="col">Врач</th>{% endif %}
         <th scope="col">Специальность</th>
         <th scope="col">Кабинет</th>
         <th scope="col">Статус</th>

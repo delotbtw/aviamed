@@ -17,7 +17,7 @@ async def test_P1_registrar_closes_a_free_slot(client, registrar, clock, doctor,
 
     assert resp.status_code == 204
     assert (await sql("SELECT status FROM slots"))[0]["status"] == "closed"
-    assert slot_id not in ids(await client.get(SLOTS, headers=athlete.headers))
+    assert slot_id not in ids(await client.get(SLOTS, headers=registrar.headers))
     booking = await book(client, athlete, slot_id)
     assert booking.status_code == 409 and booking.json()["detail"] == "Slot is closed"
 
@@ -46,7 +46,7 @@ async def test_P3_closed_future_slot_can_be_reopened(client, registrar, clock, d
 
     assert resp.status_code == 204
     assert (await sql("SELECT status FROM slots"))[0]["status"] == "free"
-    assert ids(await client.get(SLOTS, headers=athlete.headers)) == [slot_id]
+    assert ids(await client.get(SLOTS, headers=registrar.headers)) == [slot_id]
 
 
 async def test_P3_started_slot_cannot_be_reopened(client, registrar, clock, doctor, make_slot, sql):

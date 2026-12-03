@@ -9,6 +9,7 @@ from app.models.schedule import Appointment, Slot
 from app.models.user import User
 from app.repositories.medical import MedicalCaseRepository
 from app.repositories.schedule import AppointmentRepository, SlotRepository
+from app.repositories.user import UserRepository
 from app.schedule.exceptions import (
     CASE_CHANGED,
     INVALID_APPOINTMENT_STATUS,
@@ -22,13 +23,14 @@ from app.services.status import APPOINTMENT_TRANSITIONS, CASE_TRANSITIONS, Statu
 class AttendanceService:
     """Registrar's marks on the day of the visit: arrival and no-show.
 
-    Lock order: slots -> appointments -> medical_cases. The appointment is read without a lock first only to
-    learn the immutable `slot_id`.
+    Lock order: users (athlete) -> slots -> appointments -> medical_cases. The appointment is read without a lock
+    first only to learn the immutable `slot_id` and `athlete_id`.
     """
 
     def __init__(
         self,
         uow: UnitOfWork,
+        users: UserRepository,
         slots: SlotRepository,
         appointments: AppointmentRepository,
         cases: MedicalCaseRepository,
@@ -39,6 +41,7 @@ class AttendanceService:
         settings: Settings,
     ) -> None:
         self.uow = uow
+        self.users = users
         self.slots = slots
         self.appointments = appointments
         self.cases = cases
@@ -82,6 +85,7 @@ class AttendanceService:
         if found is None:
             raise NotFound("Appointment not found")
         await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)
+        await self.users.get_for_update(found.athlete_id)
         slot = await self.slots.get_locked(found.slot_id)
         appointment = await self.appointments.get_for_update(appointment_id)
         if slot is None or appointment is None:

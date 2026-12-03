@@ -12,6 +12,7 @@ from app.audit.service import AuditService
 from app.auth.rate_limit import AttemptLimiter, IpLimiter, RedisAttemptLimiter, RedisIpLimiter
 from app.auth.service import AuthService
 from app.auth.tokens import TokenBlacklist, TokenService
+from app.cases.service import CaseService
 from app.core.deps import (
     AccessTokensDep,
     CalendarDep,
@@ -27,10 +28,15 @@ from app.core.security import Argon2PasswordHasher, PasswordHasher
 from app.mai.provider import DEMO_STUDENTS, DemoMaiProvider
 from app.mai.service import MaiService, RegistrationTickets
 from app.repositories.external_identity import ExternalIdentityRepository
-from app.repositories.medical import MedicalCaseRepository
+from app.repositories.medical import ExaminationRepository, MedicalCaseRepository, StressTestRepository
 from app.repositories.reference import SpecialtyRepository, SportRepository
 from app.repositories.roster import CoachRosterRepository
-from app.repositories.schedule import AppointmentRepository, ScheduleReadRepository, SlotRepository
+from app.repositories.schedule import (
+    AppointmentRepository,
+    RouteStepRepository,
+    ScheduleReadRepository,
+    SlotRepository,
+)
 from app.repositories.system import (
     AuditLogRepository,
     ConsentRepository,
@@ -81,6 +87,43 @@ def get_audit_service(repo: AuditRepoDep) -> AuditService:
 
 
 AuditDep = Annotated[AuditService, Depends(get_audit_service)]
+
+
+def get_status_changer(session: SessionDep) -> StatusChanger:
+    return StatusChanger(StatusHistoryRepository(session))
+
+
+StatusChangerDep = Annotated[StatusChanger, Depends(get_status_changer)]
+
+
+# --------------------------------------------------------------------------- cases
+
+
+def get_case_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    users: UserRepoDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+    settings: SettingsDep,
+) -> CaseService:
+    return CaseService(
+        uow,
+        users,
+        MedicalCaseRepository(session),
+        ExaminationRepository(session),
+        StressTestRepository(session),
+        SlotRepository(session),
+        AppointmentRepository(session),
+        status_changer,
+        audit,
+        clock,
+        settings,
+    )
+
+
+CaseServiceDep = Annotated[CaseService, Depends(get_case_service)]
 
 # --------------------------------------------------------------------------- auth
 
@@ -164,9 +207,10 @@ def get_athlete_registration_service(
     accounts: AccountCreatorDep,
     references: ReferenceValidatorDep,
     audit: AuditDep,
+    cases: CaseServiceDep,
 ) -> AthleteRegistrationService:
     return AthleteRegistrationService(
-        uow, accounts, references, AthleteProfileRepository(session), ConsentRepository(session), audit
+        uow, accounts, references, AthleteProfileRepository(session), ConsentRepository(session), audit, cases
     )
 
 
@@ -181,13 +225,6 @@ AthleteRegistrationDep = Annotated[AthleteRegistrationService, Depends(get_athle
 AccountLifecycleDep = Annotated[AccountLifecycleService, Depends(get_account_lifecycle_service)]
 
 # --------------------------------------------------------------------------- schedule
-
-
-def get_status_changer(session: SessionDep) -> StatusChanger:
-    return StatusChanger(StatusHistoryRepository(session))
-
-
-StatusChangerDep = Annotated[StatusChanger, Depends(get_status_changer)]
 
 
 def get_slot_planner(settings: SettingsDep, clock: ClockDep) -> SlotPlanner:
@@ -206,9 +243,14 @@ def get_case_repo(session: SessionDep) -> MedicalCaseRepository:
     return MedicalCaseRepository(session)
 
 
+def get_route_step_repo(session: SessionDep) -> RouteStepRepository:
+    return RouteStepRepository(session)
+
+
 SlotRepoDep = Annotated[SlotRepository, Depends(get_slot_repo)]
 AppointmentRepoDep = Annotated[AppointmentRepository, Depends(get_appointment_repo)]
 CaseRepoDep = Annotated[MedicalCaseRepository, Depends(get_case_repo)]
+RouteStepRepoDep = Annotated[RouteStepRepository, Depends(get_route_step_repo)]
 
 
 def get_slot_service(
@@ -228,10 +270,11 @@ def get_booking_policy(
     users: UserRepoDep,
     appointments: AppointmentRepoDep,
     cases: CaseRepoDep,
+    steps: RouteStepRepoDep,
     clock: ClockDep,
     settings: SettingsDep,
 ) -> BookingPolicy:
-    return BookingPolicy(users, appointments, cases, clock, settings)
+    return BookingPolicy(users, appointments, cases, steps, clock, settings)
 
 
 def get_booking_service(
@@ -239,17 +282,19 @@ def get_booking_service(
     users: UserRepoDep,
     slots: SlotRepoDep,
     appointments: AppointmentRepoDep,
+    steps: RouteStepRepoDep,
     policy: Annotated[BookingPolicy, Depends(get_booking_policy)],
     status_changer: StatusChangerDep,
     audit: AuditDep,
     clock: ClockDep,
     settings: SettingsDep,
 ) -> BookingService:
-    return BookingService(uow, users, slots, appointments, policy, status_changer, audit, clock, settings)
+    return BookingService(uow, users, slots, appointments, steps, policy, status_changer, audit, clock, settings)
 
 
 def get_attendance_service(
     uow: UnitOfWorkDep,
+    users: UserRepoDep,
     slots: SlotRepoDep,
     appointments: AppointmentRepoDep,
     cases: CaseRepoDep,
@@ -259,7 +304,7 @@ def get_attendance_service(
     calendar: CalendarDep,
     settings: SettingsDep,
 ) -> AttendanceService:
-    return AttendanceService(uow, slots, appointments, cases, status_changer, audit, clock, calendar, settings)
+    return AttendanceService(uow, users, slots, appointments, cases, status_changer, audit, clock, calendar, settings)
 
 
 def get_schedule_reader(session: SessionDep) -> ScheduleReadRepository:
@@ -270,9 +315,9 @@ ScheduleReaderDep = Annotated[ScheduleReadRepository, Depends(get_schedule_reade
 
 
 def get_schedule_queries(
-    reader: ScheduleReaderDep, clock: ClockDep, calendar: CalendarDep, settings: SettingsDep
+    reader: ScheduleReaderDep, steps: RouteStepRepoDep, clock: ClockDep, calendar: CalendarDep, settings: SettingsDep
 ) -> ScheduleQueryService:
-    return ScheduleQueryService(reader, clock, calendar, settings)
+    return ScheduleQueryService(reader, steps, clock, calendar, settings)
 
 
 def get_schedule_directory(reader: ScheduleReaderDep) -> ScheduleDirectory:
@@ -297,6 +342,7 @@ def get_athlete_self_registration_service(
     audit: AuditDep,
     clock: ClockDep,
     settings: SettingsDep,
+    cases: CaseServiceDep,
 ) -> AthleteSelfRegistrationService:
     university = DEMO_STUDENTS if settings.mai_login != "off" else ()
     return AthleteSelfRegistrationService(
@@ -309,6 +355,7 @@ def get_athlete_self_registration_service(
         status_changer,
         audit,
         clock,
+        cases,
         reserved_emails=frozenset(student.email for student in university),
     )
 
@@ -321,6 +368,7 @@ def get_athlete_card_service(
     status_changer: StatusChangerDep,
     audit: AuditDep,
     clock: ClockDep,
+    cases: CaseServiceDep,
 ) -> AthleteCardService:
     return AthleteCardService(
         uow,
@@ -332,6 +380,7 @@ def get_athlete_card_service(
         status_changer,
         audit,
         clock,
+        cases,
     )
 
 

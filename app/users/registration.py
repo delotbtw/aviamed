@@ -4,6 +4,7 @@ import secrets
 from datetime import date
 
 from app.audit.service import AuditService
+from app.cases.service import CaseService
 from app.core.clock import Clock
 from app.core.crypto import identity_fingerprint, lab_fingerprint
 from app.core.exceptions import Conflict, InvalidInput
@@ -46,6 +47,7 @@ class AthleteSelfRegistrationService:
         status: StatusChanger,
         audit: AuditService,
         clock: Clock,
+        cases: CaseService,
         reserved_emails: frozenset[str] = frozenset(),
     ) -> None:
         self.uow = uow
@@ -57,6 +59,7 @@ class AthleteSelfRegistrationService:
         self.status = status
         self.audit = audit
         self.clock = clock
+        self.cases = cases
         self.reserved_emails = reserved_emails
 
     async def register(
@@ -143,6 +146,7 @@ class AthleteSelfRegistrationService:
                 transitions=APPROVAL_TRANSITIONS,
                 actor=SYSTEM,
             )
+            await self.cases.open_for(user.id, user, ip)
 
         await self.audit.log(
             user_id=user.id, action="athlete_self_register", entity_type="user", entity_id=user.id, ip=ip

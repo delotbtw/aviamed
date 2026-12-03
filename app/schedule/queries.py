@@ -9,22 +9,31 @@ from typing import Any
 
 from app.core.clock import Clock
 from app.core.config import Settings
-from app.core.exceptions import InvalidInput, PermissionDenied
+from app.core.exceptions import InvalidInput, NotFound, PermissionDenied
 from app.core.local_time import LocalCalendar
 from app.core.names import full_name
 from app.core.rbac import Role
 from app.models.enums import AppointmentStatus
 from app.models.user import User
-from app.repositories.schedule import AppointmentCriteria, ScheduleReadRepository, SlotCriteria
+from app.repositories.schedule import (
+    AppointmentCriteria,
+    RouteStepRepository,
+    ScheduleReadRepository,
+    SlotCriteria,
+)
 from app.schedule.access import require_slot_viewer
+from app.schedule.policy import STEP_NOT_FOUND
 from app.schedule.schemas import (
     AppointmentListItem,
     AppointmentsQuery,
+    AthleteAppointmentItem,
     FreeSlotsQuery,
+    FreeTime,
     ManagedSlotsQuery,
     SlotAppointment,
     SlotListItem,
     SlotManageItem,
+    TimesQuery,
 )
 
 DATES_REVERSED = "date_from is later than date_to"
@@ -72,29 +81,44 @@ def _slot_item(row: Any) -> dict[str, Any]:
 
 class ScheduleQueryService:
     def __init__(
-        self, reader: ScheduleReadRepository, clock: Clock, calendar: LocalCalendar, settings: Settings
+        self,
+        reader: ScheduleReadRepository,
+        steps: RouteStepRepository,
+        clock: Clock,
+        calendar: LocalCalendar,
+        settings: Settings,
     ) -> None:
         self.reader = reader
+        self.steps = steps
         self.clock = clock
         self.calendar = calendar
         self.settings = settings
 
-    async def free_slots(self, q: FreeSlotsQuery) -> list[SlotListItem]:
-        """Free future slots inside the horizon of active doctors, ordered by start time."""
-        now = self.clock.now()
-        first = q.date_from or self.calendar.day_of(now)
-        last = q.date_to or self.calendar.day_of(now + timedelta(days=self.settings.schedule_horizon_days))
-        self._check_order(first, last)
+    async def free_slots(self, q: FreeSlotsQuery, *, after: tuple[datetime, int] | None = None) -> list[SlotListItem]:
+        """Free future slots inside the horizon of active doctors, ordered by start time.
+
+        `after` continues from a row already shown: unlike an offset it does not move when the list shrinks.
+        """
         criteria = SlotCriteria(
             doctor_id=q.doctor_id,
             specialty_id=q.specialty_id,
-            starts_after=now,
-            starts_from=self.calendar.day_start(first),
-            starts_before=self.calendar.next_day_start(last),
-            starts_until=now + timedelta(days=self.settings.schedule_horizon_days),
+            after=after,
+            **self._bookable_window(q.date_from, q.date_to),
         )
         rows = await self.reader.free_slots(criteria, limit=q.limit, offset=q.offset)
         return [SlotListItem(**_slot_item(r)) for r in rows]
+
+    async def free_times(self, q: TimesQuery, athlete_id: int) -> list[FreeTime]:
+        """Times at which the athlete's route step can be booked; only the athlete's own steps are answered."""
+        step = await self.steps.find(athlete_id, q.exam_type_id)
+        if step is None:
+            raise NotFound(STEP_NOT_FOUND)
+        window = self._bookable_window(q.date_from, q.date_to)
+        if step.specialty_id is None:
+            return []
+        criteria = SlotCriteria(specialty_id=step.specialty_id, **window)
+        found = await self.reader.free_times(criteria, limit=q.limit, offset=q.offset)
+        return [FreeTime(start_at=start_at) for start_at in found]
 
     async def managed_slots(self, q: ManagedSlotsQuery, actor: User) -> list[SlotManageItem]:
         """Slots of any status for the doctor (own only) or admin (all, optionally one doctor)."""
@@ -111,18 +135,20 @@ class ScheduleQueryService:
         rows = await self.reader.managed_slots(criteria, limit=1, offset=0)
         return self._manage_item(rows[0]) if rows else None
 
-    async def appointments(self, q: AppointmentsQuery, actor: User) -> list[AppointmentListItem]:
+    async def appointments(
+        self, q: AppointmentsQuery, actor: User
+    ) -> list[AppointmentListItem] | list[AthleteAppointmentItem]:
         """Athlete: only own. Staff: all, filtered. Without dates and status only appointments not yet over."""
-        athlete_id = q.athlete_id
+        athlete_id, doctor_id = q.athlete_id, q.doctor_id
         if actor.role is Role.ATHLETE:
             if athlete_id not in (None, actor.id):
                 raise PermissionDenied("Athletes see only their own appointments")
-            athlete_id = actor.id
+            athlete_id, doctor_id = actor.id, None  # filtering by doctor would tell who receives when
         window = self._day_window(q.date_from, q.date_to)
         ends_from = self.clock.now() if not window and q.status is None else None
         criteria = AppointmentCriteria(
             athlete_id=athlete_id,
-            doctor_id=q.doctor_id,
+            doctor_id=doctor_id,
             status=q.status,
             starts_from=window.get("starts_from"),
             starts_before=window.get("starts_before"),
@@ -130,15 +156,17 @@ class ScheduleQueryService:
             newest_first=q.status in HISTORY_STATUSES,  # history: latest first; upcoming and daily queues: by time
         )
         rows = await self.reader.appointments(criteria, limit=q.limit, offset=q.offset)
-        return [self._appointment_item(r) for r in rows]
+        return [self._item_for(actor, r) for r in rows]
 
-    async def appointment(self, appointment_id: int, actor: User) -> AppointmentListItem | None:
+    async def appointment(
+        self, appointment_id: int, actor: User
+    ) -> AppointmentListItem | AthleteAppointmentItem | None:
         """One appointment (for row fragments); an athlete gets only own, the query is restricted by `athlete_id`."""
         own = actor.id if actor.role is Role.ATHLETE else None
         rows = await self.reader.appointments(
             AppointmentCriteria(appointment_id=appointment_id, athlete_id=own), limit=1, offset=0
         )
-        return self._appointment_item(rows[0]) if rows else None
+        return self._item_for(actor, rows[0]) if rows else None
 
     # ------------------------------------------------------------------ helpers
 
@@ -152,6 +180,20 @@ class ScheduleQueryService:
         if actor.role is Role.DOCTOR:
             return actor.id  # a foreign doctor_id is ignored, not refused: it must reveal nothing
         return requested
+
+    def _bookable_window(self, date_from: date | None, date_to: date | None) -> dict[str, datetime]:
+        """Future starts inside the booking horizon, narrowed to the requested days."""
+        now = self.clock.now()
+        until = now + timedelta(days=self.settings.schedule_horizon_days)
+        first = date_from or self.calendar.day_of(now)
+        last = date_to or self.calendar.day_of(until)
+        self._check_order(first, last)
+        return {
+            "starts_after": now,
+            "starts_from": self.calendar.day_start(first),
+            "starts_before": self.calendar.next_day_start(last),
+            "starts_until": until,
+        }
 
     def _day_window(self, date_from: date | None, date_to: date | None) -> dict[str, datetime]:
         """Calendar days of the schedule time zone, `date_to` inclusive, as UTC bounds."""
@@ -172,6 +214,25 @@ class ScheduleQueryService:
                 id=row.appointment_id, status=row.appointment_status, athlete_name=_athlete_name(row)
             )
         return SlotManageItem(**_slot_item(row), appointment=appointment)
+
+    @classmethod
+    def _item_for(cls, actor: User, row: Any) -> AppointmentListItem | AthleteAppointmentItem:
+        if actor.role is not Role.ATHLETE:
+            return cls._appointment_item(row)
+        return AthleteAppointmentItem(
+            id=row.id,
+            status=row.status,
+            start_at=row.start_at,
+            end_at=row.end_at,
+            specialty=row.specialty,
+            cabinet=row.cabinet,
+            exam_type_id=row.exam_type_id,
+            exam_name=row.exam_name,
+            athlete_id=row.athlete_id,
+            athlete_name=_athlete_name(row),
+            case_id=row.case_id,
+            cancelled_at=row.cancelled_at,
+        )
 
     @staticmethod
     def _appointment_item(row: Any) -> AppointmentListItem:

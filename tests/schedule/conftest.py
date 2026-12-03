@@ -1,6 +1,11 @@
 import pytest_asyncio
 
-from tests.schedule.support import assert_schedule_invariants
+from tests.schedule.support import assert_schedule_invariants, set_proxy
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def _booking_proxy(registrar):
+    set_proxy(registrar)
 
 
 @pytest_asyncio.fixture(autouse=True)

@@ -13,13 +13,13 @@ SPORTS_DOCTOR, DIRECTOR = Role.SPORTS_DOCTOR, Role.DIRECTOR
 ALL_ROLES = [ADMIN, REGISTRAR, DOCTOR, SPORTS_DOCTOR, DIRECTOR, ATHLETE, COACH]
 
 ALLOWED: dict[str, set[Role]] = {
-    "free_slots": {ADMIN, REGISTRAR, DOCTOR, ATHLETE},
+    "free_slots": {ADMIN, REGISTRAR, DOCTOR},  # SLOT_VIEW_FREE (athletes must not see doctors)
     "manage_slots": {ADMIN, REGISTRAR, DOCTOR},  # SLOT_VIEW (doctor: own slots only)
     "create_slot": {ADMIN, REGISTRAR},  # SLOT_CREATE (the doctor no longer manages slots)
     "create_batch": {ADMIN, REGISTRAR},
     "close_slot": {ADMIN, REGISTRAR},
     "reopen_slot": {ADMIN, REGISTRAR},
-    "book": {ADMIN, REGISTRAR, ATHLETE},
+    "book": {ADMIN, REGISTRAR},  # by slot id, which names the doctor
     "list_appointments": {ADMIN, REGISTRAR, ATHLETE},
     "cancel": {ADMIN, REGISTRAR, ATHLETE},
     "arrive": {REGISTRAR},

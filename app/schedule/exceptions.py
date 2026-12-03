@@ -15,6 +15,9 @@ TOO_MANY_ACTIVE = "Too many active appointments"
 INVALID_APPOINTMENT_STATUS = "Invalid appointment status"
 NOT_DUE_TODAY = "Appointment is not due today"
 CASE_CHANGED = "Case was changed concurrently, repeat the request"
+STEP_NOT_OPEN = "Route step is not open for booking"
+STEP_ALREADY_BOOKED = "Route step is already booked"
+NO_FREE_TIME = "No free slot at this time"
 ATHLETE_NOT_APPROVED = "Запись откроется после подтверждения спортсмена регистратурой"
 
 
@@ -46,3 +49,15 @@ class AthleteNotApproved(Conflict):
     """The athlete's registration is still pending: nobody can book for them."""
 
     default_message = ATHLETE_NOT_APPROVED
+
+
+class StepAlreadyBooked(AppointmentConflict):
+    """The route step already has an active appointment."""
+
+    default_message = STEP_ALREADY_BOOKED
+
+
+class NoFreeTime(Conflict):
+    """Every suitable doctor is busy at the requested time."""
+
+    default_message = NO_FREE_TIME

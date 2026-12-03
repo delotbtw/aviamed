@@ -10,17 +10,31 @@ from tests.schedule.support import HORIZON_DAYS, NOW, at, book, cancel
 URL = "/schedule/appointments"
 
 
-async def test_M1_athlete_books_himself(client, clock, athlete, doctor, make_slot, sql):
+async def test_M1_athlete_cannot_book_by_slot_id(client, clock, athlete, doctor, make_slot, sql):
     slot_id = await make_slot(doctor, at(10))
 
-    resp = await book(client, athlete, slot_id)
+    resp = await client.post(URL, json={"slot_id": slot_id}, headers=athlete.headers)
+
+    assert resp.status_code == 403
+    assert await sql("SELECT id FROM appointments") == []
+
+
+async def test_M1_slot_booking_for_an_athlete_without_a_route(client, clock, athlete, doctor, make_slot, sql):
+    slot_id = await make_slot(doctor, at(10))
+
+    resp = await book(client, athlete, slot_id)  # sent by the registrar
 
     assert resp.status_code == 201, resp.text
     body = resp.json()
     assert body["status"] == "booked" and body["slot_id"] == slot_id and body["athlete_id"] == athlete.id
     assert body["case_id"] is None
     [appointment] = await sql("SELECT status, created_by, athlete_id, cancelled_at FROM appointments")
-    assert appointment == {"status": "booked", "created_by": athlete.id, "athlete_id": athlete.id, "cancelled_at": None}
+    assert appointment["created_by"] != athlete.id
+    assert (appointment["status"], appointment["athlete_id"], appointment["cancelled_at"]) == (
+        "booked",
+        athlete.id,
+        None,
+    )
     assert (await sql("SELECT status FROM slots WHERE id = :i", i=slot_id))[0]["status"] == "booked"
 
 
@@ -85,12 +99,12 @@ async def test_M4_athlete_cannot_book_for_someone_else(client, clock, athlete, a
     assert await sql("SELECT id FROM appointments") == []
 
 
-async def test_M4_athlete_may_name_himself(client, clock, athlete, doctor, make_slot):
+async def test_M4_athlete_may_not_book_a_slot_even_naming_himself(client, clock, athlete, doctor, make_slot):
     slot_id = await make_slot(doctor, at(10))
 
     resp = await client.post(URL, json={"slot_id": slot_id, "athlete_id": athlete.id}, headers=athlete.headers)
 
-    assert resp.status_code == 201, resp.text
+    assert resp.status_code == 403, resp.text
 
 
 @pytest.mark.parametrize("role", [Role.DOCTOR, Role.COACH])
