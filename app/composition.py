@@ -25,8 +25,11 @@ from app.core.deps import (
 )
 from app.core.rbac import Role
 from app.core.security import Argon2PasswordHasher, PasswordHasher
+from app.examinations.lab import LabService
+from app.examinations.service import AttemptRecorder, ExaminationService
 from app.mai.provider import DEMO_STUDENTS, DemoMaiProvider
 from app.mai.service import MaiService, RegistrationTickets
+from app.repositories.examinations import ResultRepository
 from app.repositories.external_identity import ExternalIdentityRepository
 from app.repositories.medical import ExaminationRepository, MedicalCaseRepository, StressTestRepository
 from app.repositories.reference import SpecialtyRepository, SportRepository
@@ -124,6 +127,64 @@ def get_case_service(
 
 
 CaseServiceDep = Annotated[CaseService, Depends(get_case_service)]
+
+# --------------------------------------------------------------------------- examinations
+
+
+def get_examination_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    users: UserRepoDep,
+    cases: CaseServiceDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+    settings: SettingsDep,
+) -> ExaminationService:
+    results = ResultRepository(session)
+    return ExaminationService(
+        uow,
+        users,
+        results,
+        MedicalCaseRepository(session),
+        StressTestRepository(session),
+        SlotRepository(session),
+        AppointmentRepository(session),
+        AthleteProfileRepository(session),
+        AttemptRecorder(results, status_changer, clock),
+        cases,
+        audit,
+        settings,
+    )
+
+
+def get_lab_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    users: UserRepoDep,
+    cases: CaseServiceDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+    settings: SettingsDep,
+) -> LabService:
+    results = ResultRepository(session)
+    return LabService(
+        uow,
+        users,
+        results,
+        MedicalCaseRepository(session),
+        SlotRepository(session),
+        AppointmentRepository(session),
+        AttemptRecorder(results, status_changer, clock),
+        cases,
+        audit,
+        settings,
+    )
+
+
+ExaminationServiceDep = Annotated[ExaminationService, Depends(get_examination_service)]
+LabServiceDep = Annotated[LabService, Depends(get_lab_service)]
 
 # --------------------------------------------------------------------------- auth
 

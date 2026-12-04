@@ -314,7 +314,7 @@ class CaseService:
             return view
         view.result = exam.result
         view.findings = exam.findings
-        view.indicators = _indicators(exam_type.result_template, exam.indicators or {})
+        view.indicators = indicator_views(exam_type.result_template, exam.indicators or {})
         view.stress_test = StressTestRead.model_validate(stress) if stress is not None else None
         return view
 
@@ -351,7 +351,7 @@ class CaseService:
         )
 
 
-def _indicators(template: list[dict[str, Any]], values: dict[str, Any]) -> list[IndicatorRead]:
+def indicator_views(template: list[dict[str, Any]], values: dict[str, Any]) -> list[IndicatorRead]:
     """Values in the order of the result form; keys that left the form go last."""
     fields = {field["key"]: field for field in template}
     keys = [key for key in fields if key in values] + [key for key in values if key not in fields]
