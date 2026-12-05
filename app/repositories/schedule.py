@@ -61,6 +61,11 @@ class SlotRepository(BaseRepository[Slot]):
     async def add_many(self, slots: list[Slot]) -> list[Slot]:
         """Insert the slots; the exclusion constraint has the last word on overlaps (SlotOverlap). Caller rolls back."""
         self.session.add_all(slots)
+        await self.flush()
+        return slots
+
+    async def flush(self) -> None:
+        """Write pending slot changes; an overlap refused by the database becomes SlotOverlap."""
         try:
             with domain_errors():
                 await self.session.flush()
@@ -68,7 +73,11 @@ class SlotRepository(BaseRepository[Slot]):
             if violated_constraint(e) != OVERLAP_CONSTRAINT:
                 raise
             raise SlotOverlap from None
-        return slots
+
+    async def has_appointments(self, slot_id: int) -> bool:
+        """Any appointment of the slot, cancelled ones included (they are history and keep the slot)."""
+        stmt = select(Appointment.id).where(Appointment.slot_id == slot_id).limit(1)
+        return await self.session.scalar(stmt) is not None
 
 
 class AppointmentRepository(BaseRepository[Appointment]):
@@ -346,9 +355,11 @@ class ScheduleReadRepository:
     async def managed_slots(self, c: SlotCriteria, *, limit: int, offset: int) -> list[Any]:
         """Slots of any status with the active appointment (if any) and the athlete's name."""
         doctor, athlete = aliased(User), aliased(User)
+        record = aliased(Appointment)
         stmt = (
             select(
                 *self._slot_columns(doctor),
+                exists().where(record.slot_id == Slot.id).label("has_records"),
                 Appointment.id.label("appointment_id"),
                 Appointment.status.label("appointment_status"),
                 athlete.last_name.label("athlete_last_name"),

@@ -7,7 +7,7 @@ button disappears) only decides what to show, the service still checks the rule 
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
@@ -23,6 +23,7 @@ from app.schedule.schemas import (
     SlotBatchCreate,
     SlotCreate,
     SlotManageItem,
+    SlotWeeksCreate,
 )
 from app.web import schedule_messages as texts
 from app.web.dates import DATE_FORMAT_ERROR, TIME_FORMAT_ERROR, page_date, parse_page_date, parse_page_time
@@ -228,6 +229,69 @@ def parse_slot_form(payload: Mapping[str, str], calendar: LocalCalendar, *, admi
     return SlotForm(values, errors, day, start, end, minutes, doctor_id)
 
 
+# --------------------------------------------------------------------------- the multi-week schedule form
+
+WEEKDAY_OPTIONS = [(1, "Пн"), (2, "Вт"), (3, "Ср"), (4, "Чт"), (5, "Пт"), (6, "Сб"), (7, "Вс")]
+WEEKS_OPTIONS = [(n, str(n)) for n in range(1, 9)]
+# Field of the one-day form -> the same field of the schedule form (planner errors are reported per field).
+PLAN_FIELDS = {
+    "slot_doctor_id": "plan_doctor_id",
+    "slot_date": "plan_date",
+    "start_time": "plan_start",
+    "end_time": "plan_end",
+    "slot_minutes": "plan_minutes",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class PlanForm:
+    values: dict[str, Any]
+    errors: dict[str, str]
+    data: SlotWeeksCreate | None = None
+
+
+def parse_plan_form(payload: Mapping[str, str], weekdays: Iterable[str]) -> PlanForm:
+    """Fields of the schedule form; `weekdays` are the ticked checkboxes. `data` is set when there are no errors."""
+    values: dict[str, Any] = dict(payload)
+    chosen = sorted({int(d) for d in weekdays if d in {str(number) for number, _ in WEEKDAY_OPTIONS}})
+    values["weekdays"] = chosen
+    errors: dict[str, str] = {}
+    doctor_id = parse_id(payload.get("plan_doctor_id"))
+    if doctor_id is None:
+        errors["plan_doctor_id"] = texts.CHOOSE_DOCTOR
+    day, day_error = read_day(payload.get("plan_date", ""))
+    if day is None:
+        errors["plan_date"] = day_error or DATE_FORMAT_ERROR
+    else:
+        values["plan_date"] = page_date(day)
+    times: dict[str, time] = {}
+    for name in ("plan_start", "plan_end"):
+        if (parsed := parse_page_time(payload.get(name, ""))) is None:
+            errors[name] = TIME_FORMAT_ERROR
+        else:
+            times[name] = parsed
+    minutes = payload.get("plan_minutes", "")
+    if not _MINUTES.fullmatch(minutes):
+        errors["plan_minutes"] = "Введите длину слота в минутах (целое число)"
+    weeks = payload.get("plan_weeks", "")
+    if weeks not in {str(number) for number, _ in WEEKS_OPTIONS}:
+        errors["plan_weeks"] = texts.CHOOSE_WEEKS
+    if not chosen:
+        errors["weekdays"] = texts.CHOOSE_WEEKDAYS
+    if errors:
+        return PlanForm(values, errors)
+    data = SlotWeeksCreate(
+        doctor_id=doctor_id,
+        start_date=day,
+        weekdays=chosen,
+        start_time=times["plan_start"],
+        end_time=times["plan_end"],
+        slot_minutes=int(minutes),
+        weeks=int(weeks),
+    )
+    return PlanForm(values, errors, data)
+
+
 # --------------------------------------------------------------------------- rows and their buttons
 
 
@@ -241,6 +305,8 @@ class AppointmentRow:
 class SlotRow:
     item: SlotManageItem
     actions: tuple[str, ...]
+    editable: bool = False
+    deletable: bool = False
 
 
 def appointment_actions(
@@ -273,8 +339,12 @@ def slot_actions(item: SlotManageItem, now: datetime) -> tuple[str, ...]:
 
 
 def slot_row(item: SlotManageItem, now: datetime, *, manage: bool = True) -> SlotRow:
-    """A read-only viewer (the doctor) gets no buttons."""
-    return SlotRow(item, slot_actions(item, now) if manage else ())
+    """A read-only viewer (the doctor) gets no buttons. Only a slot nobody was ever booked into is moved or
+    deleted; moving a slot that has already started makes no sense."""
+    if not manage:
+        return SlotRow(item, ())
+    unused = item.status is not SlotStatus.BOOKED and not item.has_records
+    return SlotRow(item, slot_actions(item, now), editable=unused and item.start_at > now, deletable=unused)
 
 
 def split_appointments(

@@ -1,7 +1,7 @@
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.models.enums import AppointmentStatus, SlotStatus
 
@@ -11,6 +11,17 @@ QueryDate = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 1, 1))]
 Limit = Annotated[int, Field(ge=1, le=200)]
 Offset = Annotated[int, Field(ge=0, le=100_000)]
 Request = ConfigDict(extra="forbid")
+
+
+def _wall_clock(value: time) -> time:
+    if value.tzinfo is not None:
+        raise ValueError("time must not carry an offset")
+    return value
+
+
+# A time of day in the schedule time zone.
+WallTime = Annotated[time, AfterValidator(_wall_clock)]
+Weekday = Annotated[int, Field(ge=1, le=7)]  # ISO: Monday is 1
 
 
 class SlotCreate(BaseModel):
@@ -28,6 +39,27 @@ class SlotBatchCreate(BaseModel):
     start_at: AwareDatetime
     end_at: AwareDatetime
     slot_minutes: int
+
+
+class SlotWeeksCreate(BaseModel):
+    """The same window on chosen weekdays for several weeks."""
+
+    model_config = Request
+
+    doctor_id: Id | None = None
+    start_date: QueryDate
+    weekdays: Annotated[list[Weekday], Field(min_length=1, max_length=7)]
+    start_time: WallTime
+    end_time: WallTime
+    slot_minutes: int
+    weeks: Annotated[int, Field(ge=1, le=8)]
+
+
+class SlotUpdate(BaseModel):
+    model_config = Request
+
+    start_at: AwareDatetime
+    end_at: AwareDatetime
 
 
 class SlotRead(BaseModel):
@@ -59,6 +91,7 @@ class SlotAppointment(BaseModel):
 
 class SlotManageItem(SlotListItem):
     appointment: SlotAppointment | None
+    has_records: bool = Field(False, exclude=True)  # any appointment, cancelled ones too
 
 
 class AppointmentCreate(BaseModel):

@@ -15,13 +15,14 @@ from app.schedule.access import require_slot_manager, slot_owner_id
 from app.schedule.exceptions import (
     DOCTOR_NOT_ACTIVE,
     SLOT_BOOKED,
+    SLOT_HAS_APPOINTMENTS,
     SLOT_STARTED,
     SLOTS_OVERLAP,
     SlotOverlap,
     SlotUnavailable,
 )
 from app.schedule.planning import Interval, SlotPlanner
-from app.schedule.schemas import SlotBatchCreate, SlotCreate
+from app.schedule.schemas import SlotBatchCreate, SlotCreate, SlotUpdate, SlotWeeksCreate
 from app.services.status import SLOT_TRANSITIONS, StatusChanger
 
 
@@ -30,9 +31,10 @@ def _iso(moment: datetime) -> str:
 
 
 class SlotService:
-    """Admin's and registrar's slot management: create, batch, close, reopen.
+    """Admin's and registrar's slot management: create, batch, weeks, move, delete, close, reopen.
 
-    Locks: creation takes the doctor's `users` row; close/reopen take the `slots` row.
+    Locks: creation takes the doctor's `users` row; close/reopen take the `slots` row; move/delete take both, in
+    that order.
     """
 
     def __init__(
@@ -65,6 +67,36 @@ class SlotService:
         doctor_id = slot_owner_id(actor, data.doctor_id)
         intervals = self.planner.batch(data.start_at, data.end_at, data.slot_minutes)
         return await self._create(doctor_id, intervals, actor, ip)
+
+    async def create_weeks(self, data: SlotWeeksCreate, actor: User, ip: str | None = None) -> list[Slot]:
+        """All or nothing: one overlap anywhere and no slot is created."""
+        doctor_id = slot_owner_id(actor, data.doctor_id)
+        intervals = self.planner.weekly(
+            data.start_date, data.weekdays, data.start_time, data.end_time, data.slot_minutes, data.weeks
+        )
+        return await self._create(doctor_id, intervals, actor, ip)
+
+    async def update(self, slot_id: int, data: SlotUpdate, actor: User, ip: str | None = None) -> Slot:
+        slot = await self._unused_slot_locked(slot_id, actor)
+        start, end = self.planner.single(data.start_at, data.end_at)
+        others = await self.slots.overlapping(slot.doctor_id, start, end)
+        if any(other.id != slot.id for other in others):
+            raise SlotOverlap
+        slot.start_at, slot.end_at, slot.updated_by = start, end, actor.id
+        try:
+            await self.slots.flush()
+        except SlotOverlap:
+            await self.uow.rollback()
+            raise
+        await self.audit.log(user_id=actor.id, action="slot_update", entity_type="slot", entity_id=slot.id, ip=ip)
+        await self.uow.commit()
+        return slot
+
+    async def delete(self, slot_id: int, actor: User, ip: str | None = None) -> None:
+        slot = await self._unused_slot_locked(slot_id, actor)
+        await self.slots.delete(slot)
+        await self.audit.log(user_id=actor.id, action="slot_delete", entity_type="slot", entity_id=slot_id, ip=ip)
+        await self.uow.commit()
 
     async def close(self, slot_id: int, actor: User, ip: str | None = None) -> None:
         slot = await self._slot_locked(slot_id, actor)
@@ -124,6 +156,26 @@ class SlotService:
         slot = await self.slots.get_locked(slot_id)
         if slot is None:
             raise NotFound("Slot not found")
+        return slot
+
+    async def _unused_slot_locked(self, slot_id: int, actor: User) -> Slot:
+        """A slot that may be moved or deleted: nobody was ever booked into it.
+
+        The doctor's row is locked first (as at creation), then the slot, which booking also locks.
+        """
+        require_slot_manager(actor)
+        await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)
+        found = await self.slots.get(slot_id)
+        if found is None:
+            raise NotFound("Slot not found")
+        await self.users.get_for_update(found.doctor_id)
+        slot = await self.slots.get_locked(slot_id)
+        if slot is None:
+            raise NotFound("Slot not found")
+        if slot.status is SlotStatus.BOOKED:
+            raise SlotUnavailable(SLOT_BOOKED)
+        if await self.slots.has_appointments(slot_id):
+            raise SlotUnavailable(SLOT_HAS_APPOINTMENTS)
         return slot
 
     async def _move(self, slot: Slot, to: SlotStatus, action: str, actor: User, ip: str | None) -> None:

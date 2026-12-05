@@ -47,9 +47,14 @@ NO_SHOW: Mapping[str, str] = {**_APPOINTMENT, codes.SLOT_NOT_ENDED: "Приём 
 SLOT_ACTION: Mapping[str, str] = {
     codes.SLOT_BOOKED: "Слот занят, сначала отмените запись",
     codes.SLOT_STARTED: "Приём уже начался, слот нельзя открыть",
+    codes.SLOT_HAS_APPOINTMENTS: "По слоту есть записи, изменить или удалить его нельзя",
     "Slot not found": "Слот не найден",
 }
 SLOT_CREATE: Mapping[str, str] = {codes.SLOTS_OVERLAP: OVERLAP}
+SLOT_CHANGE: Mapping[str, str] = {**SLOT_ACTION, **SLOT_CREATE}
+SLOT_PLAN: Mapping[str, str] = {codes.SLOTS_OVERLAP: "Есть пересечение с другими слотами, ничего не создано"}
+CHOOSE_WEEKDAYS = "Выберите дни недели"
+CHOOSE_WEEKS = "Выберите число недель"
 
 
 def action_message(exc: DomainError, texts: Mapping[str, str]) -> str:
@@ -86,6 +91,8 @@ def slot_form_error(exc: InvalidInput, settings: Settings, *, batch: bool) -> tu
         return table[detail]
     if detail.startswith("Slot length must be"):
         return length_field, f"Длина слота должна быть от {low} до {high} минут"
+    if detail.startswith("Schedule is too large"):
+        return "slot_minutes", f"В расписании не может быть больше {settings.plan_max_slots} слотов"
     if detail.startswith("Too many slots"):
         return "slot_minutes", f"В смене не может быть больше {settings.batch_max_slots} слотов"
     return messages.GENERAL, messages.domain_message(exc)

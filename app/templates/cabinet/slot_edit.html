@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}Изменить слот, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head("Изменить слот") }}
+    <section class="card" aria-labelledby="slot-edit-title">
+      <h2 id="slot-edit-title" class="card__title">{{ slot.doctor_name }}</h2>
+      {% include "partials/slot_edit_form.html" %}
+    </section>
+  </div>
+{% endblock %}

@@ -30,6 +30,8 @@ from app.schedule.schemas import (
     SlotListItem,
     SlotManageItem,
     SlotRead,
+    SlotUpdate,
+    SlotWeeksCreate,
     StepAppointmentCreate,
     TimesQuery,
 )
@@ -68,6 +70,23 @@ async def create_slot(data: SlotCreate, service: SlotServiceDep, ip: ClientIp, a
 @router.post("/slots/batch", response_model=list[SlotRead], status_code=status.HTTP_201_CREATED)
 async def create_batch(data: SlotBatchCreate, service: SlotServiceDep, ip: ClientIp, actor: SlotManager) -> list[Slot]:
     return await service.create_batch(data, actor, ip)
+
+
+@router.post("/slots/weeks", response_model=list[SlotRead], status_code=status.HTTP_201_CREATED)
+async def create_weeks(data: SlotWeeksCreate, service: SlotServiceDep, ip: ClientIp, actor: SlotManager) -> list[Slot]:
+    return await service.create_weeks(data, actor, ip)
+
+
+@router.patch("/slots/{slot_id}", response_model=SlotRead)
+async def update_slot(
+    slot_id: PathId, data: SlotUpdate, service: SlotServiceDep, ip: ClientIp, actor: SlotManager
+) -> Slot:
+    return await service.update(slot_id, data, actor, ip)
+
+
+@router.delete("/slots/{slot_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_slot(slot_id: PathId, service: SlotServiceDep, ip: ClientIp, actor: SlotManager) -> None:
+    await service.delete(slot_id, actor, ip)
 
 
 @router.post("/slots/{slot_id}/close", status_code=status.HTTP_204_NO_CONTENT)

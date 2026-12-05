@@ -1,0 +1,17 @@
+{% from "macros.html" import date_field, time_field, form_actions, form_errors, alert %}
+<div id="slot-edit-region">
+  {{ form_errors(errors) }}
+  {% if editable %}
+    <form id="slot-edit-form" method="post" action="/cabinet/slots/{{ slot.id }}/edit" hx-post="/cabinet/slots/{{ slot.id }}/edit" hx-target="#slot-edit-region" hx-swap="outerHTML">
+      <div class="form-grid">
+        {{ date_field("slot_date", "Дата", values, errors, required=true) }}
+        {{ time_field("start_time", "Начало", values, errors, required=true) }}
+        {{ time_field("end_time", "Окончание", values, errors, required=true) }}
+      </div>
+      {{ form_actions("Сохранить", "/cabinet/slots?date=" ~ day) }}
+    </form>
+  {% else %}
+    {% if not errors %}{{ alert("error", "Этот слот изменить нельзя") }}{% endif %}
+    <p><a class="btn" href="/cabinet/slots?date={{ day }}">Назад</a></p>
+  {% endif %}
+</div>

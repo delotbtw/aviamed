@@ -213,7 +213,7 @@ class ScheduleQueryService:
             appointment = SlotAppointment(
                 id=row.appointment_id, status=row.appointment_status, athlete_name=_athlete_name(row)
             )
-        return SlotManageItem(**_slot_item(row), appointment=appointment)
+        return SlotManageItem(**_slot_item(row), appointment=appointment, has_records=row.has_records)
 
     @classmethod
     def _item_for(cls, actor: User, row: Any) -> AppointmentListItem | AthleteAppointmentItem:

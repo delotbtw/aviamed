@@ -9,24 +9,28 @@ from fastapi import APIRouter, Depends, Request
 from app.composition import ScheduleDirectoryDep, ScheduleQueriesDep, SlotServiceDep
 from app.core.deps import CalendarDep, ClientIp, ClockDep, SettingsDep, UserRepoDep
 from app.core.errors import http_status_for
-from app.core.exceptions import DomainError, InvalidInput
+from app.core.exceptions import DomainError, InvalidInput, NotFound
 from app.core.local_time import LocalCalendar
 from app.core.rbac import Action, roles_for
 from app.models.schedule import Slot
 from app.models.user import User
 from app.schedule.access import can_manage_slots, sees_all_doctors
-from app.schedule.schemas import ManagedSlotsQuery, SlotCreate
+from app.schedule.schemas import ManagedSlotsQuery, SlotCreate, SlotUpdate
 from app.web import messages
 from app.web import schedule_messages as texts
-from app.web.dates import page_date
+from app.web.dates import local_time, page_date
 from app.web.deps import is_htmx, require_page_roles
-from app.web.forms import ItemId, doctor_choices, echo, form_payload, reject_filters, reload_actor, render
+from app.web.forms import ItemId, doctor_choices, echo, form_payload, redirect, reject_filters, reload_actor, render
 from app.web.nav import PAGE_ACTIONS, SLOTS_PATH
 from app.web.row_actions import RowResponder
 from app.web.schedule_view import (
+    PLAN_FIELDS,
     QUEUE_LIMIT,
+    WEEKDAY_OPTIONS,
+    WEEKS_OPTIONS,
     Filters,
     board_filters_after_create,
+    parse_plan_form,
     parse_slot_form,
     slot_request,
     slot_row,
@@ -60,6 +64,8 @@ async def _board(
         "doctors": doctor_choices(await directory.doctors()) if all_doctors else [],
         "rows": [],
         "day": page_date(day),
+        "weekday_options": WEEKDAY_OPTIONS,
+        "weeks_options": WEEKS_OPTIONS,
     }
     if not filters.errors:
         doctor_id = filters.query.get("doctor_id")
@@ -172,3 +178,135 @@ async def create_slots(
         doctors = doctor_choices(await directory.doctors()) if all_doctors else []
         context |= {"user": user, "all_doctors": all_doctors, "can_manage": can_manage_slots(user), "doctors": doctors}
     return render(request, "cabinet/slots.html", "partials/slot_form.html", context, 200 if created else code)
+
+
+# --------------------------------------------------------------------------- the schedule for several weeks
+
+
+@router.post(f"{SLOTS_PATH}/weeks")
+async def create_schedule(
+    request: Request,
+    service: SlotServiceDep,
+    queries: ScheduleQueriesDep,
+    directory: ScheduleDirectoryDep,
+    users: UserRepoDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+    ip: ClientIp,
+    user: Annotated[User, Depends(_managers)],
+):
+    weekdays = [str(value) for value in (await request.form()).getlist("weekdays")]
+    payload = await form_payload(request)
+    payload.pop("weekdays", None)
+    actor_id = user.id
+    now = clock.now()
+    form = parse_plan_form(payload, weekdays)
+    errors, code = dict(form.errors), 422
+    created: list[Slot] = []
+    if form.data is not None:
+        try:
+            created = await service.create_weeks(form.data, user, ip)
+        except InvalidInput as exc:
+            field, text = texts.slot_form_error(exc, settings, batch=True)
+            errors[PLAN_FIELDS.get(field, field)] = text
+        except DomainError as exc:
+            code = http_status_for(exc)
+            errors[messages.GENERAL] = texts.action_message(exc, texts.SLOT_PLAN)
+    # A rolled back transaction expires the loaded objects.
+    first_day = calendar.day_of(created[0].start_at) if created else calendar.day_of(now)
+    user = await reload_actor(users, actor_id)
+    htmx = is_htmx(request)
+    context: dict[str, Any] = {"plan_values": form.values, "plan_errors": errors, "plan_created": len(created)}
+    filters = slots_filters({}, calendar.day_of(now), by_doctor=False)
+    if created and form.data is not None:  # show the first day of the new schedule
+        day, doctor_id = page_date(first_day), form.data.doctor_id
+        filters = Filters(
+            {"date": day, "doctor_id": str(doctor_id)}, {}, {"date_from": first_day, "doctor_id": doctor_id}
+        )
+    context |= await _board(user, queries, directory, now, calendar, filters)
+    context |= {"values": {}, "errors": {}, "plan_oob": htmx and bool(created)}
+    return render(request, "cabinet/slots.html", "partials/slot_weeks_form.html", context, 200 if created else code)
+
+
+# --------------------------------------------------------------------------- moving and deleting one slot
+
+
+@router.post(f"{SLOTS_PATH}/{{slot_id}}/delete")
+async def delete_slot(
+    request: Request,
+    slot_id: ItemId,
+    service: SlotServiceDep,
+    responder: SlotRowsDep,
+    ip: ClientIp,
+    user: Annotated[User, Depends(_managers)],
+):
+    call = partial(service.delete, slot_id, user, ip)
+    return await responder.run(request, user, slot_id, call, texts.SLOT_ACTION)
+
+
+async def _edit_context(
+    slot_id: int, user: User, queries: ScheduleQueriesDep, clock: ClockDep, calendar: LocalCalendar
+) -> dict[str, Any]:
+    """The slot as it is now. A missing one is a 404, one with appointments gets a message and no form."""
+    item = await queries.managed_slot(slot_id, user)
+    if item is None:
+        raise NotFound("Slot not found")
+    day = page_date(calendar.day_of(item.start_at))
+    return {
+        "user": user,
+        "slot": item,
+        "editable": slot_row(item, clock.now()).editable,
+        "day": day,
+        "values": {"slot_date": day, "start_time": local_time(item.start_at), "end_time": local_time(item.end_at)},
+        "errors": {},
+    }
+
+
+@router.get(f"{SLOTS_PATH}/{{slot_id}}/edit")
+async def edit_slot_page(
+    request: Request,
+    slot_id: ItemId,
+    queries: ScheduleQueriesDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    user: Annotated[User, Depends(_managers)],
+):
+    context = await _edit_context(slot_id, user, queries, clock, calendar)
+    code = 200 if context["editable"] else 409
+    return render(request, "cabinet/slot_edit.html", "partials/slot_edit_form.html", context, code)
+
+
+@router.post(f"{SLOTS_PATH}/{{slot_id}}/edit")
+async def edit_slot(
+    request: Request,
+    slot_id: ItemId,
+    service: SlotServiceDep,
+    queries: ScheduleQueriesDep,
+    users: UserRepoDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+    ip: ClientIp,
+    user: Annotated[User, Depends(_managers)],
+):
+    payload = await form_payload(request)
+    actor_id = user.id
+    form = parse_slot_form(payload, calendar, admin=False)
+    errors, code = dict(form.errors), 422
+    if not errors and form.start is not None and form.end is not None:
+        try:
+            await service.update(slot_id, SlotUpdate(start_at=form.start, end_at=form.end), user, ip)
+        except InvalidInput as exc:
+            field, text = texts.slot_form_error(exc, settings, batch=False)
+            errors[field] = text
+        except DomainError as exc:
+            code = http_status_for(exc)
+            errors[messages.GENERAL] = texts.action_message(exc, texts.SLOT_CHANGE)
+        else:
+            assert form.day is not None
+            return redirect(request, f"{SLOTS_PATH}?date={page_date(form.day)}")
+    user = await reload_actor(users, actor_id)
+    context = await _edit_context(slot_id, user, queries, clock, calendar)
+    context |= {"values": echo(form.values), "errors": errors}
+    return render(request, "cabinet/slot_edit.html", "partials/slot_edit_form.html", context, code)

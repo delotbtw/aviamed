@@ -1,0 +1,33 @@
+{% from "macros.html" import alert, date_field, time_field, field, select, form_actions, form_errors %}
+{% set values = plan_values|default({}) %}
+{% set errors = plan_errors|default({}) %}
+<div id="slot-weeks-region">
+  {% if plan_created %}{{ alert("success", "Создано слотов: " ~ plan_created, id="plan-result") }}{% endif %}
+  {{ form_errors(errors) }}
+  <form id="slot-weeks-form" method="post" action="/cabinet/slots/weeks" hx-post="/cabinet/slots/weeks" hx-target="#slot-weeks-region" hx-swap="outerHTML">
+    <fieldset{% if errors.weekdays %} aria-describedby="e-weekdays"{% endif %}>
+      <legend>Дни недели <span aria-hidden="true">*</span></legend>
+      <div class="check-row">
+        {% for number, label in weekday_options %}
+          <label class="check"><input type="checkbox" name="weekdays" value="{{ number }}"{% if number in values.get("weekdays", []) %} checked{% endif %}{% if errors.weekdays %} aria-invalid="true"{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+      {% if errors.weekdays %}<small class="error" id="e-weekdays">{{ errors.weekdays }}</small>{% endif %}
+    </fieldset>
+    <div class="form-grid">
+      {{ select("plan_doctor_id", "Врач", doctors, values, errors, required=true, empty="Выберите врача", wide=true) }}
+      {{ date_field("plan_date", "Начиная с даты", values, errors, required=true) }}
+      {{ select("plan_weeks", "Число недель", weeks_options, values, errors, required=true, empty="Выберите") }}
+      {{ time_field("plan_start", "Начало приёма", values, errors, required=true) }}
+      {{ time_field("plan_end", "Конец приёма", values, errors, required=true) }}
+      {{ field("plan_minutes", "Один слот, мин", values, errors, required=true, inputmode="numeric", autocomplete="off") }}
+    </div>
+    {{ form_actions("Создать расписание") }}
+  </form>
+</div>
+{% if plan_oob %}
+  <div id="slots-table-region" class="results" hx-swap-oob="true">
+    {% include "partials/slots_table.html" %}
+  </div>
+  {% with oob=true %}{% include "partials/slots_filter.html" %}{% endwith %}
+{% endif %}

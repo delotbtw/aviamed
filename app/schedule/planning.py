@@ -1,10 +1,11 @@
 """Slot time rules: what a new slot (or a batch) may look like. Pure, no I/O; "now" comes from the injected clock."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import InvalidInput
+from app.core.local_time import LocalCalendar
 
 OUT_OF_RANGE = "Time is out of the supported range"
 SECONDS_NOT_ZERO = "Slot times must have zero seconds"
@@ -30,7 +31,43 @@ class SlotPlanner:
         return start, end
 
     def batch(self, start_at: datetime, end_at: datetime, slot_minutes: int) -> list[Interval]:
-        start, end = self._normalized(start_at, end_at)
+        intervals = self._split(*self._normalized(start_at, end_at), slot_minutes)
+        if len(intervals) > self.settings.batch_max_slots:
+            raise InvalidInput(f"Too many slots in the batch (max {self.settings.batch_max_slots})")
+        self._check_start(intervals[0][0])
+        self._check_start(intervals[-1][0])
+        return intervals
+
+    def weekly(
+        self,
+        first_day: date,
+        weekdays: list[int],
+        start_time: time,
+        end_time: time,
+        slot_minutes: int,
+        weeks: int,
+    ) -> list[Interval]:
+        """The same daily window on the chosen ISO weekdays, `weeks` * 7 calendar days from `first_day`.
+
+        Dates and times are wall-clock values of the schedule time zone; the result is ordered.
+        """
+        calendar = LocalCalendar(self.settings.schedule_timezone)
+        days = (first_day + timedelta(days=i) for i in range(weeks * 7))
+        intervals = [
+            interval
+            for day in days
+            if day.isoweekday() in weekdays
+            for interval in self._split(
+                *self._normalized(calendar.at(day, start_time), calendar.at(day, end_time)), slot_minutes
+            )
+        ]
+        if len(intervals) > self.settings.plan_max_slots:
+            raise InvalidInput(f"Schedule is too large (max {self.settings.plan_max_slots} slots)")
+        self._check_start(intervals[0][0])
+        self._check_start(intervals[-1][0])
+        return intervals
+
+    def _split(self, start: datetime, end: datetime, slot_minutes: int) -> list[Interval]:
         self._check_length(slot_minutes)
         window = end - start
         if window > timedelta(hours=self.settings.batch_max_window_hours):
@@ -38,13 +75,7 @@ class SlotPlanner:
         step = timedelta(minutes=slot_minutes)
         if window % step:
             raise InvalidInput(WINDOW_NOT_DIVISIBLE)
-        count = window // step
-        if count > self.settings.batch_max_slots:
-            raise InvalidInput(f"Too many slots in the batch (max {self.settings.batch_max_slots})")
-        intervals = [(start + step * i, start + step * (i + 1)) for i in range(count)]
-        self._check_start(intervals[0][0])
-        self._check_start(intervals[-1][0])
-        return intervals
+        return [(start + step * i, start + step * (i + 1)) for i in range(window // step)]
 
     def _normalized(self, start_at: datetime, end_at: datetime) -> Interval:
         try:

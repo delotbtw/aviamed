@@ -15,6 +15,10 @@
       <h2 id="new-slots-title" class="card__title">Добавить слоты</h2>
       {% include "partials/slot_form.html" %}
     </section>
+    <section id="slot-weeks" class="card" aria-labelledby="slot-weeks-title">
+      <h2 id="slot-weeks-title" class="card__title">Расписание на несколько недель</h2>
+      {% include "partials/slot_weeks_form.html" %}
+    </section>
     {% endif %}
   </div>
 {% endblock %}
