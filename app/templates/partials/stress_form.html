@@ -1,0 +1,34 @@
+{% from "macros.html" import field, select, form_errors, form_actions %}
+<div id="stress-form" class="stack">
+  {{ form_errors(errors) }}
+  <form method="post" action="/cabinet/patients/{{ form.appointment_id }}" hx-post="/cabinet/patients/{{ form.appointment_id }}" hx-target="#stress-form" hx-swap="outerHTML">
+    <fieldset>
+      <legend>Нагрузочный тест</legend>
+      <div class="form-grid">
+        {{ select("protocol", "Протокол", protocol_options, values, errors, required=true, empty="Выберите", wide=true) }}
+        {{ field("hr_rest", "ЧСС покоя", values, errors, required=true, autocomplete="off", inputmode="numeric") }}
+        {{ field("hr_peak", "ЧСС на пике", values, errors, required=true, autocomplete="off", inputmode="numeric") }}
+        {{ field("hr_rec_1m", "ЧСС через 1 мин", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("hr_rec_3m", "ЧСС через 3 мин", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("bp_before", "АД до нагрузки (120/80)", values, errors, required=true, autocomplete="off") }}
+        {{ field("bp_after", "АД после нагрузки (120/80)", values, errors, required=true, autocomplete="off") }}
+        {{ field("spo2_min", "SpO2, минимум, %", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("power_w", "Мощность, Вт", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("duration_s", "Длительность, с", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("pwc170", "PWC170", values, errors, autocomplete="off", inputmode="decimal") }}
+        {{ field("borg_score", "Шкала Борга (6–20)", values, errors, autocomplete="off", inputmode="numeric") }}
+        {{ field("vo2max", "МПК (VO2max), мл/кг/мин", values, errors, autocomplete="off", inputmode="decimal") }}
+        <div class="field field--wide">
+          <label for="f-ecg_note">ЭКГ</label>
+          <textarea id="f-ecg_note" name="ecg_note" maxlength="5000"{% if errors.get("ecg_note") %} aria-invalid="true" aria-describedby="e-ecg_note"{% endif %}>{{ values.get("ecg_note", "") }}</textarea>
+          {% if errors.get("ecg_note") %}<small class="error" id="e-ecg_note">{{ errors["ecg_note"] }}</small>{% endif %}
+        </div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Итог</legend>
+      {% include "partials/result_fields.html" %}
+    </fieldset>
+    {{ form_actions("Сохранить", "/cabinet/patients", "К списку") }}
+  </form>
+</div>

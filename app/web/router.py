@@ -23,6 +23,7 @@ from app.users.schemas import AthleteRegister, UserCreate
 from app.web import messages
 from app.web.appointment_pages import router as appointment_router
 from app.web.athlete_pages import router as athlete_router
+from app.web.audit_pages import router as audit_router
 from app.web.dates import local_date, local_time, normalize_dates, page_date, show_dates
 from app.web.deps import (
     ROLE_LABELS,
@@ -36,9 +37,13 @@ from app.web.deps import (
     require_page_roles,
 )
 from app.web.forms import echo, form_payload, login_context, redirect, reload_actor, render
+from app.web.lab_pages import router as lab_router
 from app.web.mai_pages import router as mai_router
 from app.web.nav import HOME_PATHS, nav_links
+from app.web.patient_pages import router as patient_router
 from app.web.register_pages import router as register_router
+from app.web.route_pages import CASE_LABELS, PROTOCOL_LABELS, RESULT_LABELS, STEP_LABELS
+from app.web.route_pages import router as route_router
 from app.web.schedule_pages import router as schedule_router
 from app.web.schedule_view import APPOINTMENT_LABELS, SLOT_LABELS
 from app.web.slot_pages import router as slot_router
@@ -52,6 +57,10 @@ router.include_router(register_router)
 router.include_router(athlete_router)
 router.include_router(team_router)
 router.include_router(mai_router)
+router.include_router(route_router)
+router.include_router(patient_router)
+router.include_router(lab_router)
+router.include_router(audit_router)
 
 WEB_LOGOUT_PATH = "/auth/web-logout"  # inside the refresh cookie's Path=/auth, so the browser sends the cookie here
 STAFF_ROLES = (Role.DOCTOR, Role.SPORTS_DOCTOR, Role.REGISTRAR, Role.DIRECTOR, Role.COACH, Role.ADMIN)
@@ -62,6 +71,10 @@ def register_web_handlers(app: FastAPI) -> None:
     templates.env.globals["user_role_labels"] = ROLE_LABELS
     templates.env.globals["appointment_labels"] = APPOINTMENT_LABELS
     templates.env.globals["slot_labels"] = SLOT_LABELS
+    templates.env.globals["step_labels"] = STEP_LABELS
+    templates.env.globals["case_labels"] = CASE_LABELS
+    templates.env.globals["result_labels"] = RESULT_LABELS
+    templates.env.globals["protocol_labels"] = PROTOCOL_LABELS
     templates.env.filters.update(local_date=local_date, local_time=local_time, page_date=page_date)
 
     async def _page_response(request: Request, exc: PageResponse) -> Response:

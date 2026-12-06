@@ -1,10 +1,12 @@
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import Conflict
 from app.models.system import AuditLog, Consent, RefreshToken, StatusHistory
+from app.models.user import User
 from app.repositories.base import BaseRepository, violated_constraint
 
 CONSENT_NUMBER_CONSTRAINT = "uq_consents_type_paper_number_active"
@@ -58,6 +60,38 @@ class AuditLogRepository(BaseRepository[AuditLog]):
     async def list_recent(self, *, limit: int = 100, offset: int = 0) -> list[AuditLog]:
         stmt = select(AuditLog).order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
         return list(await self.session.scalars(stmt))
+
+    async def journal(
+        self,
+        *,
+        starts_from: datetime | None,
+        starts_before: datetime | None,
+        action: str | None,
+        before_id: int | None,
+        limit: int,
+    ) -> list[Any]:
+        """Entries with the name of who acted, newest first."""
+        stmt = select(
+            AuditLog.id,
+            AuditLog.created_at,
+            AuditLog.user_id,
+            AuditLog.action,
+            AuditLog.entity_type,
+            AuditLog.entity_id,
+            User.last_name,
+            User.first_name,
+            User.middle_name,
+            User.role,
+        ).outerjoin(User, User.id == AuditLog.user_id)
+        if starts_from is not None:
+            stmt = stmt.where(AuditLog.created_at >= starts_from)
+        if starts_before is not None:
+            stmt = stmt.where(AuditLog.created_at < starts_before)
+        if action is not None:
+            stmt = stmt.where(AuditLog.action == action)
+        if before_id is not None:
+            stmt = stmt.where(AuditLog.id < before_id)
+        return list((await self.session.execute(stmt.order_by(AuditLog.id.desc()).limit(limit))).all())
 
 
 class RefreshTokenRepository(BaseRepository[RefreshToken]):

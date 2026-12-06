@@ -103,6 +103,7 @@ class LabExamType(BaseModel):
 
 class QueueItem(BaseModel):
     appointment_id: int
+    case_id: int
     appointment_status: AppointmentStatus
     start_at: datetime
     end_at: datetime

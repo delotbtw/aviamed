@@ -341,6 +341,14 @@ legend + * { clear: both; }
 .step[data-state="extra"] .step__mark { color: var(--color-warning); }
 .step__body { display: grid; gap: var(--space-2xs); justify-items: start; }
 .step__body h3 { font-size: var(--text-md); }
+.athlete__head .sheet__title { margin-bottom: 0; }
+.step__tick { stroke: var(--color-sheet); }
+.step__times { justify-self: stretch; min-width: 0; }
+.step__times:empty { display: none; }
+.times { display: flex; flex-wrap: wrap; gap: var(--space-xs); font-variant-numeric: tabular-nums; }
+.attempt { display: grid; gap: var(--space-2xs); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.attempt__title { font-size: var(--text-md); }
+.attempt .facts { padding-top: 0; border-top: 0; }
 
 .athlete__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md); }
 .avatar { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 50%; background: var(--color-accent-soft); color: var(--color-accent-2); font: 600 var(--text-lg)/1 var(--font-display); }

@@ -1,0 +1,10 @@
+{% from "macros.html" import select %}
+<div class="form-grid">
+  {{ select("status", "Статус", status_options, values, errors, required=true, empty="Выберите") }}
+  {{ select("result", "Результат", result_options, values, errors, required=true, empty="Выберите") }}
+  <div class="field field--wide">
+    <label for="f-findings">Заключение</label>
+    <textarea id="f-findings" name="findings" maxlength="5000"{% if errors.get("findings") %} aria-invalid="true" aria-describedby="e-findings"{% endif %}>{{ values.get("findings", "") }}</textarea>
+    {% if errors.get("findings") %}<small class="error" id="e-findings">{{ errors["findings"] }}</small>{% endif %}
+  </div>
+</div>

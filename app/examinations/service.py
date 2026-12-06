@@ -308,6 +308,7 @@ class ExaminationService:
     def _queue_fields(row: Any) -> dict[str, Any]:
         return {
             "appointment_id": row.appointment_id,
+            "case_id": row.case_id,
             "appointment_status": row.appointment_status,
             "start_at": row.start_at,
             "end_at": row.end_at,

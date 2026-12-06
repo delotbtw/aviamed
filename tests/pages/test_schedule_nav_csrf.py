@@ -11,7 +11,6 @@ pytestmark = pytest.mark.usefixtures("schedule_invariants")
 
 LINKS = {
     "/cabinet/schedule": {
-        Role.ATHLETE: "Записаться на приём",
         Role.REGISTRAR: "Расписание и запись",
         Role.ADMIN: "Расписание и запись",
         Role.DOCTOR: "Свободные слоты",

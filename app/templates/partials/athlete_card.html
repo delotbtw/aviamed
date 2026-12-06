@@ -26,6 +26,25 @@
     {% endif %}
     <div><dt>Статус</dt><dd>{% if athlete.approval_status == "approved" %}<span class="tag tag--ok">Подтверждён</span>{% else %}<span class="tag tag--extra">Ожидает подтверждения</span>{% endif %}</dd></div>
   </dl>
+  {% if cases or can_open_route %}
+  <section aria-labelledby="cases-title">
+    <h2 id="cases-title" class="sheet__title">Обследования</h2>
+    {% if cases %}
+    <ul>
+      {% for case in cases %}
+        <li><a href="{{ cases_path }}/{{ case.id }}">Дело от {{ case.opened_at|local_date }}</a> <span class="tag">{{ case_labels[case.status] }}</span></li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if can_open_route %}
+    <form method="post" action="/cabinet/athletes/{{ athlete.id }}/open-route" hx-post="/cabinet/athletes/{{ athlete.id }}/open-route" hx-target="#athlete-card" hx-swap="outerHTML" hx-disabled-elt="find button">
+      <div class="form-actions">
+        <button type="submit" class="btn">Открыть маршрут</button>
+      </div>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
   {% if can_print %}
   <p><a class="btn" href="/cabinet/print/application?athlete_id={{ athlete.id }}">Печать заявления</a></p>
   {% endif %}

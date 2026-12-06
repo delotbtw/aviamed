@@ -9,26 +9,32 @@ from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
-from app.composition import AthleteCardDep
-from app.core.deps import ClientIp, UserRepoDep
+from app.cases.service import CASE_ALREADY_ACTIVE, PROGRAM_NOT_SET_UP
+from app.composition import AthleteCardDep, AuditJournalDep, CaseServiceDep
+from app.core.deps import ClientIp, UnitOfWorkDep, UserRepoDep
 from app.core.errors import http_status_for
 from app.core.exceptions import DomainError, InvalidInput, NotFound
-from app.core.rbac import Action, roles_for
+from app.core.rbac import Action, roles_for, scope_for
 from app.models.enums import ApprovalStatus, TrainingStage
 from app.models.user import User
+from app.repositories.medical import CLOSED_CASE_STATUSES
 from app.users.schemas import AthleteCard, AthleteCardUpdate, AthletesQuery
 from app.web import messages
 from app.web import schedule_messages as texts
 from app.web.dates import normalize_dates, page_date, show_dates
 from app.web.deps import SportRepoDep, require_page_roles
 from app.web.forms import ItemId, echo, form_payload, redirect, reload_actor, render
-from app.web.nav import ATHLETE_LIST_ROLES, ATHLETES_PATH
+from app.web.nav import ATHLETE_LIST_ROLES, ATHLETES_PATH, CASES_PATH
 from app.web.schedule_view import parse_id, parse_offset
 
 router = APIRouter(include_in_schema=False)
 
 PAGE_SIZE = 50
 CHOOSE_COACH = "Выберите тренера"
+_OPEN_ROUTE = {
+    CASE_ALREADY_ACTIVE: "Маршрут уже открыт",
+    PROGRAM_NOT_SET_UP: "Программа обследования не настроена",
+}
 # `:int` keeps "/cabinet/athletes/new" out of the card routes.
 CARD_PATH = f"{ATHLETES_PATH}/{{athlete_id:int}}"
 _CONSENT_FIELDS = ("consent_paper_number", "consent_signed_at")
@@ -36,6 +42,7 @@ _CONSENT_FIELDS = ("consent_paper_number", "consent_signed_at")
 _viewers = require_page_roles(*ATHLETE_LIST_ROLES)
 _editors = require_page_roles(*roles_for(Action.ATHLETE_CARD_EDIT))
 _approvers = require_page_roles(*roles_for(Action.ATHLETE_APPROVE))
+_route_openers = require_page_roles(*roles_for(Action.CASE_OPEN))
 
 
 @router.get(ATHLETES_PATH)
@@ -88,6 +95,7 @@ async def _card_page(
     service: AthleteCardDep,
     sports: SportRepoDep,
     users: UserRepoDep,
+    cases: CaseServiceDep,
     *,
     values: dict[str, str] | None = None,
     errors: dict[str, str] | None = None,
@@ -103,6 +111,7 @@ async def _card_page(
     can_approve = pending and user.role in roles_for(Action.ATHLETE_APPROVE)
     hints = await service.coach_hints(user, athlete_id) if can_approve else []
     coaches = await users.list_active_coaches() if can_approve else []
+    case_list = await cases.list_for(user, athlete_id=athlete_id) if scope_for(Action.CASE_VIEW, user.role) else []
     context: dict[str, Any] = {
         "user": user,
         "athlete": athlete,
@@ -118,6 +127,13 @@ async def _card_page(
         "errors": errors or {},
         "saved": saved,
         "approved": approved,
+        "cases": case_list,
+        "cases_path": CASES_PATH,
+        "can_open_route": (
+            athlete.approval_status is ApprovalStatus.APPROVED
+            and user.role in roles_for(Action.CASE_OPEN)
+            and all(case.status in CLOSED_CASE_STATUSES for case in case_list)
+        ),
     }
     return render(request, "cabinet/athlete_card.html", "partials/athlete_card.html", context, code)
 
@@ -129,11 +145,46 @@ async def athlete_card(
     service: AthleteCardDep,
     sports: SportRepoDep,
     users: UserRepoDep,
+    cases: CaseServiceDep,
+    journal: AuditJournalDep,
+    ip: ClientIp,
     user: Annotated[User, Depends(_viewers)],
     saved: bool = False,
     approved: bool = False,
 ):
-    return await _card_page(request, user, athlete_id, service, sports, users, saved=saved, approved=approved)
+    page = await _card_page(
+        request, user, athlete_id, service, sports, users, cases, saved=saved, approved=approved
+    )  # a foreign or missing athlete ends here with 404: only a shown card is logged
+    await journal.record_view(
+        user_id=user.id, action="athlete_card_view", entity_type="user", entity_id=athlete_id, ip=ip
+    )
+    return page
+
+
+@router.post(f"{CARD_PATH}/open-route")
+async def open_route(
+    request: Request,
+    athlete_id: ItemId,
+    service: AthleteCardDep,
+    sports: SportRepoDep,
+    users: UserRepoDep,
+    cases: CaseServiceDep,
+    uow: UnitOfWorkDep,
+    ip: ClientIp,
+    user: Annotated[User, Depends(_route_openers)],
+):
+    actor_id = user.id
+    try:
+        case = await cases.open_case(athlete_id, user, ip)
+    except DomainError as exc:
+        code = http_status_for(exc)
+        errors = {messages.GENERAL: texts.action_message(exc, _OPEN_ROUTE)}
+        await uow.rollback()
+        user = await reload_actor(users, actor_id)
+        return await _card_page(
+            request, user, athlete_id, service, sports, users, cases, errors=errors, code=code
+        )  # an unknown athlete is a 404 here
+    return redirect(request, f"{CASES_PATH}/{case.id}")
 
 
 @router.post(CARD_PATH)
@@ -143,6 +194,7 @@ async def update_athlete(
     service: AthleteCardDep,
     sports: SportRepoDep,
     users: UserRepoDep,
+    cases: CaseServiceDep,
     ip: ClientIp,
     user: Annotated[User, Depends(_editors)],
 ):
@@ -173,7 +225,9 @@ async def update_athlete(
             return redirect(request, f"{ATHLETES_PATH}/{athlete_id}?saved=1")
     values = show_dates(echo(typed))
     errors = {**errors, **date_errors}
-    return await _card_page(request, user, athlete_id, service, sports, users, values=values, errors=errors, code=code)
+    return await _card_page(
+        request, user, athlete_id, service, sports, users, cases, values=values, errors=errors, code=code
+    )
 
 
 @router.post(f"{CARD_PATH}/approve")
@@ -183,6 +237,7 @@ async def approve_athlete(
     service: AthleteCardDep,
     sports: SportRepoDep,
     users: UserRepoDep,
+    cases: CaseServiceDep,
     ip: ClientIp,
     user: Annotated[User, Depends(_approvers)],
 ):
@@ -202,4 +257,4 @@ async def approve_athlete(
             user = await reload_actor(users, actor_id)
         else:
             return redirect(request, f"{ATHLETES_PATH}/{athlete_id}?approved=1")
-    return await _card_page(request, user, athlete_id, service, sports, users, errors=errors, code=code)
+    return await _card_page(request, user, athlete_id, service, sports, users, cases, errors=errors, code=code)

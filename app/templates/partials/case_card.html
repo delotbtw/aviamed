@@ -1,0 +1,89 @@
+{% from "macros.html" import alert %}
+
+{% macro fact(label, value, unit=none) %}
+  {% if value is not none and value != "" %}
+    <div><dt>{{ label }}</dt><dd>{{ ("Да" if value else "Нет") if value is boolean else value }}{% if unit %} {{ unit }}{% endif %}</dd></div>
+  {% endif %}
+{% endmacro %}
+
+<div id="case-card" class="stack">
+  {% if cancelled %}{{ alert("success", "Дело отменено.") }}{% endif %}
+  {% if error %}{{ alert("error", error) }}{% endif %}
+  <section class="sheet" aria-label="Обследование">
+    <dl class="facts">
+      {{ fact("Программа", card.program_name) }}
+      <div><dt>Статус</dt><dd><span class="tag tag--accent">{{ case_labels[card.status] }}</span></dd></div>
+      {{ fact("Открыто", card.opened_at|local_date) }}
+      {% if card.closed_at %}{{ fact("Закрыто", card.closed_at|local_date) }}{% endif %}
+      {% if card.valid_until %}{{ fact("Действует до", card.valid_until|page_date) }}{% endif %}
+    </dl>
+    {% if can_cancel %}
+      <form method="post" action="/cabinet/cases/{{ card.id }}/cancel" hx-post="/cabinet/cases/{{ card.id }}/cancel"
+            hx-target="#case-card" hx-swap="outerHTML" hx-confirm="Отменить дело: {{ card.athlete_name }}?">
+        <div class="form-actions">
+          <button type="submit" class="btn btn--danger">Отменить дело</button>
+        </div>
+      </form>
+    {% endif %}
+  </section>
+
+  {% for step in card.steps %}
+    <section class="sheet stack" aria-labelledby="step-title-{{ step.exam_type_id }}">
+      <div class="athlete__head">
+        <h2 id="step-title-{{ step.exam_type_id }}" class="sheet__title">{{ step.name }}</h2>
+        <span class="tag{{ {'done': ' tag--ok', 'additional': ' tag--extra'}.get(step.status, '') }}">{{ step_labels[step.status] }}</span>
+        {% if not step.is_required %}<span class="small">необязательное</span>{% endif %}
+      </div>
+      {% if step.appointment %}
+        {% set a = step.appointment %}
+        <p>Запись: {{ a.start_at|local_date }}, {{ a.start_at|local_time }}–{{ a.end_at|local_time }}: {{ appointment_labels[a.status] }}</p>
+      {% endif %}
+      {% for item in step.attempts %}
+        <article class="attempt" data-attempt="{{ item.attempt }}">
+          <h3 class="attempt__title">Попытка {{ item.attempt }}{% if item.performed_at %}, {{ item.performed_at|local_date }}{% endif %}</h3>
+          <p>
+            <span class="tag{{ {'done': ' tag--ok', 'additional': ' tag--extra'}.get(item.status, '') }}">{{ step_labels[item.status] }}</span>
+            {% if not item.is_current %}<span class="tag">прежняя</span>{% endif %}
+          </p>
+          {% if card.results_visible %}
+            {% set stress = item.stress_test %}
+            {% if item.result or item.findings or item.indicators or stress %}
+              <dl class="facts">
+                {% if item.result %}{{ fact("Результат", result_labels[item.result]) }}{% endif %}
+                {% for i in item.indicators %}{{ fact(i.label, i.value, i.unit) }}{% endfor %}
+                {% if stress %}
+                  {{ fact("Протокол", protocol_labels[stress.protocol]) }}
+                  {{ fact("ЧСС покоя", stress.hr_rest) }}
+                  {{ fact("ЧСС на пике", stress.hr_peak) }}
+                  {{ fact("ЧСС через 1 мин", stress.hr_rec_1m) }}
+                  {{ fact("ЧСС через 3 мин", stress.hr_rec_3m) }}
+                  {{ fact("АД до нагрузки", stress.bp_before) }}
+                  {{ fact("АД после нагрузки", stress.bp_after) }}
+                  {{ fact("SpO2, минимум", stress.spo2_min, "%") }}
+                  {{ fact("Мощность", stress.power_w, "Вт") }}
+                  {{ fact("Длительность", stress.duration_s, "с") }}
+                  {{ fact("PWC170", stress.pwc170) }}
+                  {{ fact("Шкала Борга", stress.borg_score) }}
+                  {{ fact("МПК (VO2max)", stress.vo2max, "мл/кг/мин") }}
+                  {{ fact("ЭКГ", stress.ecg_note) }}
+                {% endif %}
+                {{ fact("Заключение", item.findings) }}
+              </dl>
+            {% endif %}
+          {% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% endfor %}
+
+  {% if card.other_appointments %}
+    <section class="sheet" aria-labelledby="other-title">
+      <h2 id="other-title" class="sheet__title">Другие записи</h2>
+      <ul>
+        {% for a in card.other_appointments %}
+          <li>{{ a.start_at|local_date }}, {{ a.start_at|local_time }}–{{ a.end_at|local_time }}: {{ appointment_labels[a.status] }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div>

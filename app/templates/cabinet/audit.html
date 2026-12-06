@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title %}
+{% block title %}{{ section_title(user, "/cabinet/audit") }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, "/cabinet/audit")) }}
+    <section class="sheet" aria-label="Записи журнала">
+      {% include "partials/audit_filters.html" %}
+      <div id="audit-results" class="results">
+        {% include "partials/audit_results.html" %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

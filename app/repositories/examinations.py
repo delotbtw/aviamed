@@ -84,6 +84,7 @@ class ResultRepository(BaseRepository[Examination]):
         return (
             select(
                 Appointment.id.label("appointment_id"),
+                Appointment.case_id,
                 Appointment.status.label("appointment_status"),
                 Slot.start_at,
                 Slot.end_at,

@@ -35,11 +35,9 @@ router = APIRouter(include_in_schema=False)
 BOOK_ROLES = roles_for(Action.APPOINTMENT_BOOK)
 PROXY_ROLES = BOOK_ROLES - {Role.ATHLETE}  # book for someone else, so they look an athlete up
 _viewers = require_page_roles(*roles_for(PAGE_ACTIONS[SCHEDULE_PATH]))
-_bookers = require_page_roles(*BOOK_ROLES)
 _proxies = require_page_roles(*PROXY_ROLES)
 
 LEADS = {
-    Role.ATHLETE: "Выберите свободное время и нажмите «Записаться».",
     Role.REGISTRAR: "Найдите спортсмена, затем выберите слот и нажмите «Записаться».",
     Role.ADMIN: "Найдите спортсмена, затем выберите слот и нажмите «Записаться».",
     Role.DOCTOR: "Свободное время приёма всех врачей.",
@@ -129,14 +127,14 @@ async def book(
     queries: ScheduleQueriesDep,
     users: UserRepoDep,
     ip: ClientIp,
-    user: Annotated[User, Depends(_bookers)],
+    user: Annotated[User, Depends(_proxies)],  # athletes book route steps by time
 ):
     payload = await form_payload(request)
     slot_id = parse_id(payload.get("slot_id"))
     athlete_id = parse_id(payload.get("athlete_id"))
     if slot_id is None:
         return _booking_response(request, user, {"error": texts.CHOOSE_SLOT}, 422)
-    if user.role in PROXY_ROLES and athlete_id is None:
+    if athlete_id is None:
         context = {"error": texts.CHOOSE_ATHLETE, "athlete_error": texts.CHOOSE_ATHLETE}
         return _booking_response(request, user, context, 422)
     actor_id = user.id

@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, alert %}
+{% block title %}{{ section_title(user, "/cabinet/route") }}, АвиаМед{% endblock %}
+
+{# The mark differs by shape, not only by colour: dashed circle, filled circle with a tick, triangle. #}
+{% macro step_mark(state) %}
+  <svg class="step__mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+    {%- if state == "done" %}<circle cx="20" cy="20" r="19" fill="currentColor"/><path class="step__tick" d="m11 21 6 6 12-13" fill="none" stroke-width="4"/>
+    {%- elif state == "extra" %}<path d="M20 4 38 36H2z" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M20 15v10" stroke="currentColor" stroke-width="4"/><circle cx="20" cy="30.5" r="2.5" fill="currentColor"/>
+    {%- else %}<circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="6 4.7"/>
+    {%- endif %}</svg>
+{% endmacro %}
+
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head(section_title(user, "/cabinet/route")) }}
+    {% if booked %}{{ alert("success", "Вы записаны.", closable=true) }}{% endif %}
+    {% if approval_pending %}
+    <div class="callout" role="note">
+      <p>Запись откроется после подтверждения спортсмена регистратурой. <a href="/cabinet/print/application">Анкета и согласие</a></p>
+    </div>
+    {% endif %}
+    {% if not route %}
+    <section class="sheet" aria-label="Маршрут обследования">
+      <p class="empty">Маршрута пока нет.</p>
+    </section>
+    {% else %}
+    <section class="sheet stack" aria-labelledby="route-title">
+      <div class="athlete__head">
+        <h2 id="route-title" class="sheet__title">{{ route.program_name }}</h2>
+        <span class="tag tag--accent">{{ case_labels[route.status] }}</span>
+        <a class="btn btn--sm" href="/cabinet/cases/{{ route.case_id }}">Карточка обследования</a>
+      </div>
+      <ol class="route">
+        {% for step in route.steps %}
+          {% set state = {"done": "done", "additional": "extra"}.get(step.status, "todo") %}
+          <li class="step" id="step-{{ step.exam_type_id }}" data-state="{{ state }}">
+            {{ step_mark(state) }}
+            <div class="step__body">
+              <h3>{{ step.name }}</h3>
+              <span class="tag{{ {'done': ' tag--ok', 'extra': ' tag--extra'}.get(state, '') }}">{{ step_labels[step.status] }}</span>
+              {% if not step.is_required %}<span class="small">необязательное</span>{% endif %}
+              {% if step.appointment %}
+                {% set a = step.appointment %}
+                <p>{{ a.start_at|local_date }}, {{ a.start_at|local_time }}–{{ a.end_at|local_time }}: {{ appointment_labels[a.status] }}</p>
+                {% if a.status == "booked" %}
+                  <a class="btn btn--sm" href="/cabinet/appointments" aria-label="Отменить запись: {{ step.name }}">Отменить запись</a>
+                {% endif %}
+              {% endif %}
+              {% if step.can_book %}
+                <a class="btn btn--sm btn--primary" href="/cabinet/route/{{ step.exam_type_id }}/times" aria-label="Выбрать время: {{ step.name }}"
+                   hx-get="/cabinet/route/{{ step.exam_type_id }}/times" hx-target="#times-{{ step.exam_type_id }}" hx-swap="outerHTML">Выбрать время</a>
+              {% endif %}
+              {% if times_step == step.exam_type_id %}
+                {% include "partials/route_times.html" %}
+              {% else %}
+                <div id="times-{{ step.exam_type_id }}" class="step__times" aria-live="polite"></div>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+  </div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% if entries %}
+  <table id="audit-table" class="ledger ledger--data">
+    <caption class="visually-hidden">Записи журнала действий</caption>
+    <thead>
+      <tr>
+        <th scope="col">Когда</th>
+        <th scope="col">Кто</th>
+        <th scope="col">Действие</th>
+        <th scope="col">Тип</th>
+        <th scope="col">Номер</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for entry in entries %}
+        <tr>
+          <td data-label="Когда" class="ledger__when">{{ entry.at|local_date }} {{ entry.at|local_time }}</td>
+          <td data-label="Кто">{{ entry.user_name }}</td>
+          <td data-label="Действие" class="ledger__title">{{ action_labels.get(entry.action, entry.action) }}</td>
+          <td data-label="Тип">{{ entity_labels.get(entry.entity_type, entry.entity_type) }}</td>
+          <td data-label="Номер">{{ entry.entity_id }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="empty">Записей нет</p>
+{% endif %}
+{% if older_url or newest_url %}
+  <div class="form-actions">
+    {% if older_url %}<a class="btn btn--sm" href="{{ older_url }}" hx-get="{{ older_url }}" hx-target="#audit-results" hx-push-url="true">Ранее</a>{% endif %}
+    {% if newest_url %}<a class="btn btn--sm" href="{{ newest_url }}" hx-get="{{ newest_url }}" hx-target="#audit-results" hx-push-url="true">К последним</a>{% endif %}
+  </div>
+{% endif %}

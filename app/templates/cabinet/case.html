@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ card.athlete_name }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head(card.athlete_name) }}
+    {% set menu = nav_links(user)|map(attribute="href")|list %}
+    {% if user.role.value == "athlete" %}
+      <p><a class="btn btn--quiet" href="/cabinet/route">К маршруту</a></p>
+    {% elif "/cabinet/patients" in menu %}
+      <p><a class="btn btn--quiet" href="/cabinet/patients">К списку пациентов</a></p>
+    {% elif "/cabinet/athletes" in menu %}
+      <p><a class="btn btn--quiet" href="/cabinet/athletes/{{ card.athlete_id }}">К карточке спортсмена</a></p>
+    {% endif %}
+    {% include "partials/case_card.html" %}
+  </div>
+{% endblock %}

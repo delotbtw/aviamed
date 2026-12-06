@@ -1,0 +1,29 @@
+{% from "macros.html" import field, select, form_errors, form_actions %}
+<div id="exam-form" class="stack">
+  {{ form_errors(errors) }}
+  <form method="post" action="/cabinet/patients/{{ form.appointment_id }}" hx-post="/cabinet/patients/{{ form.appointment_id }}" hx-target="#exam-form" hx-swap="outerHTML">
+    {% if form.fields %}
+      <fieldset>
+        <legend>Показатели</legend>
+        <div class="form-grid">
+          {% for f in form.fields %}
+            {% set name = "ind_" ~ f.key %}
+            {% set label = f.label ~ (", " ~ f.unit if f.unit else "") %}
+            {% if f.kind == "choice" %}
+              {% set options = [] %}
+              {% for o in f.options %}{% set _ = options.append((o, o)) %}{% endfor %}
+              {{ select(name, label, options, values, errors, required=f.required, empty="Выберите") }}
+            {% else %}
+              {{ field(name, label, values, errors, required=f.required, autocomplete="off", inputmode="decimal" if f.kind == "number" else none) }}
+            {% endif %}
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endif %}
+    <fieldset>
+      <legend>Итог</legend>
+      {% include "partials/result_fields.html" %}
+    </fieldset>
+    {{ form_actions("Сохранить", "/cabinet/patients", "К списку") }}
+  </form>
+</div>

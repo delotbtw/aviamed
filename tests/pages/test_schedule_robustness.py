@@ -33,8 +33,8 @@ async def test_dates_outside_the_api_range_are_a_field_error_not_a_500(
     assert resp.status_code == 422 and RANGE_ERROR in element(resp.text, "small", field)
 
 
-async def test_huge_offset_is_ignored(client, clock, athlete, web_session):
-    web_session(client, athlete)
+async def test_huge_offset_is_ignored(client, clock, registrar, web_session):
+    web_session(client, registrar)
 
     assert (await client.get("/cabinet/schedule", params={"offset": 200000})).status_code == 200
 
@@ -50,19 +50,23 @@ async def test_slot_form_date_outside_the_range_is_a_field_error(client, clock, 
 
 
 async def test_booking_conflict_survives_garbage_filters(
-    client, clock, athlete, athlete2, doctor, make_slot, make_booking, web_session
+    client, clock, athlete, athlete2, doctor, make_slot, make_booking, web_session, registrar
 ):
     taken = await make_slot(doctor, at(10))
     await make_booking(taken, athlete2)
-    web_session(client, athlete)
+    web_session(client, registrar)
 
-    resp = await client.post("/cabinet/schedule/book", data={"slot_id": taken, "date_from": "01.01.0001"}, headers=HX)
+    resp = await client.post(
+        "/cabinet/schedule/book",
+        data={"slot_id": taken, "athlete_id": athlete.id, "date_from": "01.01.0001"},
+        headers=HX,
+    )
 
     assert resp.status_code == 409 and has_element(resp.text, "slots-results")
 
 
-async def test_filter_errors_keep_the_table_and_the_address(client, clock, athlete, web_session):
-    web_session(client, athlete)
+async def test_filter_errors_keep_the_table_and_the_address(client, clock, registrar, web_session):
+    web_session(client, registrar)
 
     resp = await client.get("/cabinet/schedule", params={"date_from": "31.02.2026"}, headers=HX)
 
@@ -70,8 +74,8 @@ async def test_filter_errors_keep_the_table_and_the_address(client, clock, athle
     assert 'hx-swap-oob="true"' in resp.text
 
 
-async def test_filter_errors_do_not_say_there_are_no_slots(client, clock, athlete, web_session):
-    web_session(client, athlete)
+async def test_filter_errors_do_not_say_there_are_no_slots(client, clock, registrar, web_session):
+    web_session(client, registrar)
 
     html = (await client.get("/cabinet/schedule", params={"date_from": "31.02.2026"})).text
 

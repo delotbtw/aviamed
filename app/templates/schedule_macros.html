@@ -69,7 +69,7 @@
         <td data-label="Время" class="ledger__when ledger__title">{{ a.start_at|local_time }}–{{ a.end_at|local_time }}</td>
         {% if staff %}<td data-label="Спортсмен" class="ledger__title ledger__title--who">{{ a.athlete_name }}</td>{% endif %}
         {% if staff %}<td data-label="Врач">{{ a.doctor_name }}{% if not a.doctor_active %} <small class="hint">врач не принимает</small>{% endif %}</td>{% endif %}
-        <td data-label="Специальность"{% if not staff %} class="ledger__title ledger__title--who"{% endif %}>{{ a.specialty }}</td>
+        {% if staff %}<td data-label="Специальность">{{ a.specialty }}</td>{% else %}<td data-label="Исследование" class="ledger__title ledger__title--who">{{ who }}</td>{% endif %}
         <td data-label="Кабинет">{{ a.cabinet or "нет" }}</td>
         <td data-label="Статус"><span class="tag{{ {'booked': ' tag--accent', 'arrived': ' tag--ok', 'done': ' tag--ok', 'no_show': ' tag--no'}.get(a.status, '') }}">{{ appointment_labels[a.status] }}</span></td>
         <td class="ledger__actions">
@@ -100,7 +100,7 @@
         <th scope="col">Время</th>
         {% if staff %}<th scope="col">Спортсмен</th>{% endif %}
         {% if staff %}<th scope="col">Врач</th>{% endif %}
-        <th scope="col">Специальность</th>
+        <th scope="col">{{ "Специальность" if staff else "Исследование" }}</th>
         <th scope="col">Кабинет</th>
         <th scope="col">Статус</th>
         <th scope="col"><span class="visually-hidden">Действия</span></th>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, alert %}
+{% block title %}{{ section_title(user, "/cabinet/patients") }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, "/cabinet/patients")) }}
+    {% if saved %}{{ alert("success", "Результат сохранён.", closable=true) }}{% endif %}
+    <section class="sheet" aria-label="Записанные пациенты">
+      {% if rows %}
+        <table class="ledger ledger--data">
+          <caption class="visually-hidden">Записанные пациенты</caption>
+          <thead>
+            <tr>
+              <th scope="col">Дата</th>
+              <th scope="col">Время</th>
+              <th scope="col">Спортсмен</th>
+              <th scope="col">Исследование</th>
+              <th scope="col">Запись</th>
+              <th scope="col">Статус</th>
+              <th scope="col"><span class="visually-hidden">Действия</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in rows %}
+              {% set who = r.athlete_name ~ ", " ~ r.exam_name ~ ", " ~ (r.start_at|local_date) ~ " " ~ (r.start_at|local_time) %}
+              <tr id="patient-{{ r.appointment_id }}">
+                <td data-label="Дата" class="ledger__when ledger__title">{{ r.start_at|local_date }}</td>
+                <td data-label="Время" class="ledger__when ledger__title">{{ r.start_at|local_time }}–{{ r.end_at|local_time }}</td>
+                <td data-label="Спортсмен" class="ledger__title ledger__title--who">{{ r.athlete_name }}</td>
+                <td data-label="Исследование">{{ r.exam_name }}</td>
+                <td data-label="Запись"><span class="tag{{ {'booked': ' tag--accent', 'arrived': ' tag--ok'}.get(r.appointment_status, '') }}">{{ appointment_labels[r.appointment_status] }}</span></td>
+                <td data-label="Статус"><span class="tag{{ {'done': ' tag--ok', 'additional': ' tag--extra'}.get(r.step_status, '') }}">{{ step_labels[r.step_status] }}</span></td>
+                <td class="ledger__actions">
+                  <div class="row-actions">
+                    <a class="btn btn--sm btn--primary" href="/cabinet/patients/{{ r.appointment_id }}" aria-label="Внести результат: {{ who }}">Результат</a>
+                    <a class="btn btn--sm" href="/cabinet/cases/{{ r.case_id }}" aria-label="Карточка: {{ who }}">Карточка</a>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">Записанных пациентов нет.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

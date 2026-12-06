@@ -1,0 +1,66 @@
+{% from "macros.html" import alert, field, form_actions, form_errors %}
+<div id="lab-form">
+  {% if saved %}{{ alert("success", "Анализы сохранены", id="lab-saved") }}{% endif %}
+  {{ form_errors(errors) }}
+  <form id="lab-form-body" method="post" action="/cabinet/lab/match" hx-post="/cabinet/lab/match" hx-target="#lab-form" hx-swap="outerHTML">
+    <div class="form-grid">
+      <div class="field field--wide">
+        <label for="f-exam_type_id">Вид исследования <span aria-hidden="true">*</span></label>
+        <select id="f-exam_type_id" name="exam_type_id" required hx-get="/cabinet/lab" hx-target="#lab-form" hx-swap="outerHTML"{% if errors.get("exam_type_id") %} aria-invalid="true"{% endif %}>
+          {% for item in exam_types %}
+            <option value="{{ item.id }}"{% if exam_type and exam_type.id == item.id %} selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+        {% if errors.get("exam_type_id") %}<small class="error" id="e-exam_type_id">{{ errors["exam_type_id"] }}</small>{% endif %}
+      </div>
+      {{ field("lab_code", "Шифр пробирки", values, errors, required=true, autocomplete="off") }}
+      {% if exam_type %}
+        {% for f in exam_type.fields %}
+          {% set name = "ind_" ~ f.key %}
+          <div class="field">
+            <label for="f-{{ name }}">{{ f.label }}{% if f.unit %}, {{ f.unit }}{% endif %}{% if f.required %} <span aria-hidden="true">*</span>{% endif %}</label>
+            {% if f.kind == "choice" %}
+              <select id="f-{{ name }}" name="{{ name }}"{% if f.required %} required{% endif %}{% if errors.get(name) %} aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+                <option value="">Не выбрано</option>
+                {% for option in f.options %}
+                  <option value="{{ option }}"{% if values.get(name) == option %} selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            {% else %}
+              <input id="f-{{ name }}" name="{{ name }}" type="{{ 'number' if f.kind == 'number' else 'text' }}"{% if f.kind == "number" %} inputmode="decimal" step="any"{% if f.min is not none %} min="{{ f.min }}"{% endif %}{% if f.max is not none %} max="{{ f.max }}"{% endif %}{% endif %} value="{{ values.get(name, '') }}" autocomplete="off"{% if f.required %} required{% endif %}{% if errors.get(name) %} aria-invalid="true" aria-describedby="e-{{ name }}"{% endif %}>
+            {% endif %}
+            {% if errors.get(name) %}<small class="error" id="e-{{ name }}">{{ errors[name] }}</small>{% endif %}
+          </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+    {{ form_actions("Найти спортсмена") }}
+    {% if candidates is not none %}
+      {% if candidates %}
+        <table id="lab-candidates" class="ledger ledger--data">
+          <caption class="visually-hidden">Спортсмены с этим шифром</caption>
+          <thead>
+            <tr>
+              <th scope="col">Спортсмен</th>
+              <th scope="col">Дата рождения</th>
+              <th scope="col"><span class="visually-hidden">Действие</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in candidates %}
+              <tr>
+                <td data-label="Спортсмен" class="ledger__title">{{ c.athlete_name }}</td>
+                <td data-label="Дата рождения">{{ c.birth_date|page_date }}</td>
+                <td data-label="Действие">
+                  <button type="submit" class="btn btn--primary btn-primary" name="athlete_id" value="{{ c.athlete_id }}" formaction="/cabinet/lab/confirm" hx-post="/cabinet/lab/confirm" hx-target="#lab-form" hx-swap="outerHTML" hx-disabled-elt="this">Сохранить анализы</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">Спортсмена с таким шифром нет</p>
+      {% endif %}
+    {% endif %}
+  </form>
+</div>

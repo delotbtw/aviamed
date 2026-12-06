@@ -1,0 +1,9 @@
+{% from "macros.html" import date_field, select, form_actions %}
+<form id="audit-filters" class="filters" method="get" action="/cabinet/audit" hx-get="/cabinet/audit" hx-target="#audit-results" hx-push-url="true" hx-indicator="#audit-results" hx-sync="this:replace"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="form-grid">
+    {{ date_field("date_from", "Дата с", values, errors) }}
+    {{ date_field("date_to", "Дата по", values, errors) }}
+    {{ select("action", "Действие", action_options, values, errors, empty="Все действия", wide=true) }}
+  </div>
+  {{ form_actions("Показать", "/cabinet/audit", "Сбросить", guard=false) }}
+</form>

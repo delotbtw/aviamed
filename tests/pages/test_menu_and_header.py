@@ -13,10 +13,10 @@ SCHEDULE, QUEUE, SLOTS = "Расписание и запись", "Очередь
 REGISTER, CREATE_USER = "Зарегистрировать спортсмена", "Создать пользователя"
 ATHLETES, FORM, TEAM = "Спортсмены", "Анкета и согласие", "Моя группа"
 LABELS = {  # in display order
-    Role.ATHLETE: ["Записаться на приём", "Моя запись", FORM],
-    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER],
-    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER, CREATE_USER],
-    Role.DOCTOR: ["Свободные слоты", "Моё расписание"],
+    Role.ATHLETE: ["Маршрут", "Моя запись", FORM],
+    Role.REGISTRAR: [SCHEDULE, QUEUE, SLOTS, "Анализы", ATHLETES, REGISTER],
+    Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER, CREATE_USER, "Журнал действий"],
+    Role.DOCTOR: ["Мои пациенты", "Свободные слоты", "Моё расписание"],
     Role.COACH: [TEAM],
     Role.SPORTS_DOCTOR: [],
     Role.DIRECTOR: [],
@@ -100,7 +100,7 @@ HOMES = [
     (Role.ADMIN, "/cabinet/schedule"),
     (Role.REGISTRAR, "/cabinet/schedule"),
     (Role.DOCTOR, "/cabinet/slots"),
-    (Role.ATHLETE, "/cabinet/appointments"),
+    (Role.ATHLETE, "/cabinet/route"),
 ]
 
 
@@ -220,16 +220,16 @@ async def test_unknown_path_stays_json_for_api_clients(client):
     assert resp.status_code == 404 and resp.json() == {"detail": "Not Found"}
 
 
-async def test_athlete_home_without_appointments_offers_booking(client, clock, athlete, web_session):
+async def test_athlete_appointments_without_records_offer_booking(client, clock, athlete, web_session):
     web_session(client, athlete)
 
-    resp = await client.get("/cabinet", follow_redirects=True)
+    resp = await client.get("/cabinet/appointments")
 
     block = by_id(parse(resp.text), "upcoming-appointments")
-    assert "Предстоящих записей нет" in block.text and block.find("a", href="/cabinet/schedule") is not None
+    assert "Предстоящих записей нет" in block.text and block.find("a", href="/cabinet/route") is not None
 
 
-async def test_athlete_home_shows_only_own_active_appointments_as_upcoming(
+async def test_athlete_appointments_show_only_own_active_appointments_as_upcoming(
     client, clock, athlete, athlete2, doctor, make_slot, make_booking, force_status, web_session
 ):
     cancelled = await make_booking(await make_slot(doctor, at(9)), athlete)
@@ -238,7 +238,7 @@ async def test_athlete_home_shows_only_own_active_appointments_as_upcoming(
     await make_booking(await make_slot(doctor, at(11)), athlete)
     web_session(client, athlete)
 
-    resp = await client.get("/cabinet", follow_redirects=True)
+    resp = await client.get("/cabinet/appointments")
 
     block = by_id(parse(resp.text), "upcoming-appointments")
     assert "03.11.2026" in block.text and "11:00–" in block.text
