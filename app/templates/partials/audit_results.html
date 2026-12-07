@@ -16,8 +16,8 @@
           <td data-label="Когда" class="ledger__when">{{ entry.at|local_date }} {{ entry.at|local_time }}</td>
           <td data-label="Кто">{{ entry.user_name }}</td>
           <td data-label="Действие" class="ledger__title">{{ action_labels.get(entry.action, entry.action) }}</td>
-          <td data-label="Тип">{{ entity_labels.get(entry.entity_type, entry.entity_type) }}</td>
-          <td data-label="Номер">{{ entry.entity_id }}</td>
+          <td data-label="Тип">{{ entity_labels.get(entry.entity_type, entry.entity_type or "") }}</td>
+          <td data-label="Номер">{{ entry.entity_id if entry.entity_id is not none else "" }}</td>
         </tr>
       {% endfor %}
     </tbody>

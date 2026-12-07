@@ -92,6 +92,9 @@
 
 .sheet { min-width: 0; overflow-x: auto; padding: var(--space-lg); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-lg); background: var(--color-sheet); }
 .sheet--flush { padding: 0; }
+/* blocks of a plain card never touch; a stacked card spaces them with its gap */
+:where(.workspace) .sheet:where(:not(.stack)) > :where(* + *) { margin-top: var(--space-md); }
+.sheet > [aria-live]:first-child + * { margin-top: 0; }
 
 .alert { display: flex; align-items: flex-start; gap: var(--space-sm); margin-bottom: var(--space-lg); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule-2); border-inline-start-width: var(--space-2xs); border-radius: var(--radius-md); background: var(--color-sheet); font-size: var(--text-sm); font-weight: 500; }
 .alert-info { border-color: var(--color-accent-2); background: var(--color-accent-soft); }
@@ -157,6 +160,8 @@ legend + * { clear: both; }
 @media (forced-colors: active) { .check input { appearance: auto; -webkit-appearance: auto; } .check input::after { display: none; } }
 
 .form-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-lg); }
+.form-actions + * { margin-top: var(--space-lg); }
+.sheet ul:not([class]) > li + li { margin-top: var(--space-xs); }
 
 .ledger { width: 100%; border-collapse: collapse; text-align: left; font-size: var(--text-sm); }
 .ledger caption { padding-bottom: var(--space-md); font: var(--display-weight) var(--text-lg)/1.25 var(--font-display); letter-spacing: var(--tracking-display); text-align: left; }
@@ -304,6 +309,7 @@ legend + * { clear: both; }
   html:not(.js) .ledger--data tbody tr.ledger__note { border-color: var(--color-error); border-top: 0; border-start-start-radius: 0; border-start-end-radius: 0; }
   .js .ledger--data tbody:has(.ledger__note) > tr:not(.ledger__day) { border-color: var(--color-error); }
   .ledger--data .ledger__actions { text-align: left; }
+  .ledger--data td.ledger__actions:has(> *) { margin-top: var(--space-xs); }
   .ledger--data .row-actions { flex-wrap: wrap; justify-content: flex-start; }
   .ledger--data .btn--book { width: 100%; }
 }
@@ -339,14 +345,15 @@ legend + * { clear: both; }
 .step[data-state="todo"] .step__mark { color: var(--color-muted); }
 .step[data-state="done"] .step__mark { color: var(--color-success); }
 .step[data-state="extra"] .step__mark { color: var(--color-warning); }
-.step__body { display: grid; gap: var(--space-2xs); justify-items: start; }
+.step__body { display: grid; gap: var(--space-sm); justify-items: start; }
 .step__body h3 { font-size: var(--text-md); }
 .athlete__head .sheet__title { margin-bottom: 0; }
 .step__tick { stroke: var(--color-sheet); }
-.step__times { justify-self: stretch; min-width: 0; }
+.step__times { justify-self: stretch; min-width: 0; gap: var(--space-md); margin-top: var(--space-2xs); }
+.step__times fieldset { margin-bottom: 0; }
 .step__times:empty { display: none; }
 .times { display: flex; flex-wrap: wrap; gap: var(--space-xs); font-variant-numeric: tabular-nums; }
-.attempt { display: grid; gap: var(--space-2xs); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.attempt { display: grid; gap: var(--space-sm); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
 .attempt__title { font-size: var(--text-md); }
 .attempt .facts { padding-top: 0; border-top: 0; }
 
