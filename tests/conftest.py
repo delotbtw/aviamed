@@ -39,7 +39,10 @@ from app.models.enums import Sex  # noqa: E402
 from app.models.reference import Specialty, Sport  # noqa: E402
 from app.models.user import AthleteProfile, CoachProfile, DoctorProfile, StaffProfile, User  # noqa: E402
 
-pytest_plugins = ("tests.schedule.fixtures",)  # clock, settings, slots/appointments factories, invariants
+pytest_plugins = (
+    "tests.schedule.fixtures",  # clock, settings, slots/appointments factories, invariants
+    "tests.cases.support",  # seeded catalog, route doctors, athletes with cases
+)
 
 DEFAULT_PASSWORD = "Passw0rd-Test"
 BASE_URL = "https://test"  # https: auth cookies are Secure (debug=false) and httpx drops them on plain http

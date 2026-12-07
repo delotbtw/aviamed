@@ -201,7 +201,7 @@ async def test_L7_free_slot_query_uses_the_partial_index_on_50000_slots(
         ids=[d.id for d in doctors],
         s=at(8, days=1),
     )
-    await sql("ANALYZE slots")
+    await sql("ANALYZE slots, users, doctor_profiles, specialties")
     assert (await sql("SELECT count(*) AS n FROM slots"))[0]["n"] == 50400
 
     captured: list[tuple[str, tuple]] = []
