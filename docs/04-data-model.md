@@ -61,9 +61,11 @@
 |---|---|
 | sports | id, название |
 | specialties | id, название |
-| exam_types | id, code, название, specialty_id (может быть пустым), вид (приём / лаборатория / функциональная диагностика / нагрузочный тест) |
-| exam_programs | id, название (base / umo), срок действия в месяцах |
-| exam_program_items | program_id, exam_type_id, is_required |
+| exam_types | id, code, название, specialty_id (может быть пустым), вид (приём / лаборатория / функциональная диагностика / нагрузочный тест), result_template (поля формы результата: key, label, unit, kind, required, min, max; JSONB) |
+| exam_programs | id, code (base / umo / short), название, срок действия в месяцах |
+| exam_program_items | program_id, exam_type_id, is_required, position (порядок шага) |
+
+Программы base и umo — полные по приказу 484н; short — короткий маршрут из пяти шагов (терапевт, кардиолог, ЭКГ, анализы, нагрузочный тест). Программа, по которой открывается дело при подтверждении спортсмена, задаётся настройкой `route_program` (значения short, umo; по умолчанию short).
 
 Наполнение справочников — в [06-exam-programs.md](06-exam-programs.md).
 
@@ -74,23 +76,31 @@
 |---|---|
 | athlete_id | FK users |
 | program_id | FK exam_programs |
-| status | Статус (см. 05) |
+| status | Статус (см. 05), в том числе `awaiting_approval` (ожидает утверждения) |
 | opened_by | Кто открыл |
 | opened_at, closed_at | Даты |
 | valid_until | Срок действия результата |
 | version | Версия для защиты от одновременных правок (оптимистичная блокировка) |
 
-**examinations** (осмотр)
+**examinations** (шаг маршрута: осмотр, анализ или нагрузочное тестирование, одна строка на попытку)
 | Поле | Описание |
 |---|---|
 | case_id | FK medical_cases |
 | exam_type_id | FK exam_types |
-| doctor_id | FK users |
+| doctor_id | FK users, может быть пустым |
 | appointment_id | FK appointments |
-| status | pending / done |
+| status | pending (не пройдено) / done (пройдено) / additional (требует дополнительного обследования) |
+| is_required | Обязательный шаг программы |
+| position | Порядок шага в маршруте |
+| attempt | Номер попытки шага, с 1 |
+| is_current | Текущая попытка шага |
 | result | норма / отклонение / противопоказание **[шифр.]** |
 | findings | Текст заключения врача по осмотру **[шифр.]** |
+| indicators | Значения показателей по `result_template` **[шифр.]** (JSON) |
+| lab_code | Шифр анализа, по которому внесены показатели **[шифр.]** |
 | performed_at | Когда проведён |
+
+Повторный результат после статуса `additional` — новая строка с `attempt + 1` и статусом `pending`; предыдущая попытка получает `is_current = false` и остаётся в истории. Одна текущая попытка на шаг обеспечивается частичным уникальным индексом `uq_examinations_current` по (`case_id`, `exam_type_id`) при `is_current`.
 
 **stress_tests** (1:1 с examination)
 | Поле | Описание |
@@ -127,9 +137,9 @@
 
 **slots**: `doctor_id`, `start_at`, `end_at`, `status` (free / booked / closed). Слоты одного врача не пересекаются (exclusion constraint `ex_slots_no_overlap`, расширение `btree_gist`); он же гарантирует уникальность пары (doctor_id, start_at), отдельного уникального ограничения нет, `end_at > start_at`; частичный индекс `ix_slots_free_start_at` по свободным слотам.
 
-**appointments**: `slot_id` (уникален среди неотменённых записей: частичный индекс `uq_appointments_slot_active`), `athlete_id`, `case_id`, `status`, `created_by`, `created_at`, `cancelled_at`.
+**appointments**: `slot_id` (уникален среди неотменённых записей: частичный индекс `uq_appointments_slot_active`), `athlete_id`, `case_id`, `exam_type_id` (шаг маршрута, к которому относится запись), `status`, `created_by`, `updated_by`, `created_at`, `cancelled_at`.
 
-Уникальность `slot_id` среди неотменённых записей гарантирует на уровне БД, что на один слот записан один человек, даже при одновременных запросах.
+Уникальность `slot_id` среди неотменённых записей гарантирует на уровне БД, что на один слот записан один человек, даже при одновременных запросах. Одна активная запись (статус `booked` или `arrived`) на шаг дела гарантируется частичным уникальным индексом `uq_appointments_step_active` по (`case_id`, `exam_type_id`).
 
 ## 5. Согласия
 
@@ -161,6 +171,7 @@
 - Внешние ключи с явным поведением при удалении; пользователей не удаляем физически, а деактивируем.
 - Один активный (не завершённый, не отменённый и не истёкший) дело на спортсмена по одной программе.
 - Одно заключение на дело.
+- Одна текущая попытка на шаг дела; одна активная запись (`booked` или `arrived`) на шаг дела.
 - Зашифрованные поля не участвуют в поиске и сортировке. Для поиска по ФИО с датой рождения и по лабораторному коду используются отпечатки (`identity_hash`, `lab_code_hash`).
 - Индексы: по `athlete_id`, `status`, `doctor_id`, `start_at`, а также по отпечаткам.
 - `created_by` / `updated_by` в бизнес-таблицах для отслеживания авторства.
