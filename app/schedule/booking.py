@@ -162,12 +162,19 @@ class BookingService:
         if appointment.status is AppointmentStatus.CANCELLED:
             await self.uow.rollback()  # idempotent: a double click or a lost race; release the locks, no second audit
             return
-        if appointment.status is not AppointmentStatus.BOOKED:
-            raise AppointmentConflict(INVALID_APPOINTMENT_STATUS)
         now = self.clock.now()
-        deadline = slot.start_at if actor.role is Role.ATHLETE else slot.end_at
-        if now >= deadline:
-            raise AppointmentConflict(SLOT_STARTED)
+        # An arrived athlete whose doctor was deactivated gets no result: without this the step stays taken.
+        stranded = (
+            appointment.status is AppointmentStatus.ARRIVED
+            and actor.role is not Role.ATHLETE
+            and not await self.users.is_active(slot.doctor_id)
+        )
+        if not stranded:
+            if appointment.status is not AppointmentStatus.BOOKED:
+                raise AppointmentConflict(INVALID_APPOINTMENT_STATUS)
+            deadline = slot.start_at if actor.role is Role.ATHLETE else slot.end_at
+            if now >= deadline:
+                raise AppointmentConflict(SLOT_STARTED)
 
         appointment.cancelled_at = now
         appointment.updated_by = actor.id

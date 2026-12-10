@@ -252,3 +252,21 @@ async def test_N9_reschedule_is_cancel_plus_a_new_booking(client, clock, athlete
     assert slots == {old_slot: "free", new_slot: "booked"}
     active = await sql("SELECT id FROM appointments WHERE status = 'booked' AND athlete_id = :a", a=athlete.id)
     assert len(active) == 1
+
+
+async def test_N10_arrived_athlete_of_a_deactivated_doctor_can_be_released_by_the_registrar(
+    client, registrar, clock, athlete, doctor, make_slot, make_booking, sql
+):
+    slot_id = await make_slot(doctor, at(10))
+    appointment_id = await make_booking(slot_id, athlete)
+    await sql("UPDATE appointments SET status = 'arrived' WHERE id = :i", i=appointment_id)
+    assert (await cancel(client, registrar, appointment_id)).status_code == 409
+    await sql("UPDATE users SET is_active = false WHERE id = :i", i=doctor.id)
+    clock.advance(days=30)
+
+    assert (await cancel(client, athlete, appointment_id)).status_code == 409
+    resp = await cancel(client, registrar, appointment_id)
+
+    assert resp.status_code == 204, resp.text
+    [row] = await sql("SELECT status FROM appointments WHERE id = :i", i=appointment_id)
+    assert row["status"] == "cancelled"

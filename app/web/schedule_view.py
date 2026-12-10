@@ -313,6 +313,8 @@ def appointment_actions(
     item: AppointmentListItem, role: Role, now: datetime, calendar: LocalCalendar
 ) -> tuple[str, ...]:
     """Buttons of an appointment row, in display order: arrive, no-show (registrar), cancel."""
+    if item.status is AppointmentStatus.ARRIVED and role is not Role.ATHLETE and not item.doctor_active:
+        return ("cancel",)
     if item.status is not AppointmentStatus.BOOKED:
         return ()
     actions = []
