@@ -1,6 +1,7 @@
-.PHONY: help env build up down restart logs ps migrate admin seed seed-demo shell-db test test-db test-db-stop lint fmt reset
+.PHONY: help env build up down restart logs ps migrate admin seed seed-demo shell-db test test-db test-db-stop lint fmt reset deploy-update deploy-backup deploy-rollback
 
 ADMIN_EMAIL ?= admin@example.com
+SERVER ?= root@5.129.197.92
 # ADMIN_PASSWORD has no default: pass it via the environment (ADMIN_PASSWORD=... make admin), not as a make argument.
 export ADMIN_PASSWORD  # passed to containers by name (-e ADMIN_PASSWORD), never inlined in the command line
 
@@ -85,3 +86,12 @@ fmt:  ## ruff format
 reset:  ## Снести контейнеры И данные БД, поднять заново
 	docker compose --profile test down -v
 	$(MAKE) up
+
+deploy-update:  ## С машины владельца: выкатить текущий коммит на сервер
+	SERVER=$(SERVER) deploy/update.sh
+
+deploy-backup:  ## С машины владельца: копия базы на сервере
+	ssh $(SERVER) /opt/aviamed/deploy/backup.sh
+
+deploy-rollback:  ## С машины владельца: вернуть версию и базу до последнего обновления
+	ssh -t $(SERVER) /opt/aviamed/deploy/rollback.sh

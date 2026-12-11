@@ -44,6 +44,8 @@ ADMIN_PASSWORD='<пароль>' make admin ADMIN_EMAIL=you@example.com
 
 Остановить: `make down` (данные базы сохраняются). Все команды: `make help`.
 
+Развёртывание на сервере: [docs/11-deploy.md](docs/11-deploy.md).
+
 ## Тесты и линтер
 
 Нужны [uv](https://docs.astral.sh/uv/) и Docker: тесты идут на настоящем PostgreSQL.
@@ -94,3 +96,4 @@ docs/              проектная документация
 - [Защита данных](docs/08-security.md)
 - [Тестирование](docs/09-testing.md)
 - [Перспектива](docs/10-roadmap.md)
+- [Развёртывание на сервере](docs/11-deploy.md)
