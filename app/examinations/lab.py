@@ -26,7 +26,7 @@ from app.models.enums import ExamKind, ExamStatus
 from app.models.schedule import Appointment
 from app.models.user import User
 from app.repositories.examinations import ResultRepository
-from app.repositories.medical import CLOSED_CASE_STATUSES, MedicalCaseRepository
+from app.repositories.medical import RESULTS_LOCKED_CASE_STATUSES, MedicalCaseRepository
 from app.repositories.schedule import (
     ACTIVE_APPOINTMENTS,
     BOOKABLE_STEP_STATUSES,
@@ -106,7 +106,7 @@ class LabService:
         appointment = await self._locked_appointment(case_id, data.exam_type_id)
         case = await self.cases.get_for_update(case_id)
         step = await self.results.current_for_update(case_id, data.exam_type_id)
-        if case is None or case.status in CLOSED_CASE_STATUSES or step is None:
+        if case is None or case.status in RESULTS_LOCKED_CASE_STATUSES or step is None:
             raise NotFound(NO_MATCH)
         if step.status not in BOOKABLE_STEP_STATUSES:
             raise NotFound(NO_MATCH)

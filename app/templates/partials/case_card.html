@@ -16,7 +16,15 @@
       {{ fact("Открыто", card.opened_at|local_date) }}
       {% if card.closed_at %}{{ fact("Закрыто", card.closed_at|local_date) }}{% endif %}
       {% if card.valid_until %}{{ fact("Действует до", card.valid_until|page_date) }}{% endif %}
+      {% if card.certificate_status %}{{ fact("Справка 086/у", {"awaiting": "на согласовании", "approved": "согласована", "returned": "возвращена"}[card.certificate_status]) }}{% endif %}
+      {{ fact("Номер", card.certificate_number) }}
     </dl>
+    {% if card.return_comment %}
+      <div class="callout" role="note"><p class="callout__title">Комментарий директора</p><p>{{ card.return_comment }}</p></div>
+    {% endif %}
+    {% if documents %}
+      <p class="row">{% for href, label in documents %}<a class="btn btn--sm" href="{{ href }}">{{ label }}</a>{% endfor %}</p>
+    {% endif %}
     {% if can_cancel %}
       <form method="post" action="/cabinet/cases/{{ card.id }}/cancel" hx-post="/cabinet/cases/{{ card.id }}/cancel"
             hx-target="#case-card" hx-swap="outerHTML" hx-confirm="Отменить дело: {{ card.athlete_name }}?">

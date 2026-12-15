@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}{% endblock %}</title>
+<style>
+  @page {
+    size: A4;
+    margin: 20mm 15mm 18mm;
+    @top-center { content: "Образец. Данные вымышленные"; font: bold 10pt "DejaVu Sans", sans-serif; color: #B01E22; }
+    @bottom-right { content: counter(page) " из " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #555; }
+  }
+  body { font: 10pt/1.4 "DejaVu Sans", sans-serif; color: #000; }
+  h1 { margin: 6mm 0 1mm; font-size: 13pt; text-align: center; }
+  p { margin: 0 0 2mm; }
+  .center { text-align: center; }
+  .small { font-size: 8.5pt; color: #333; }
+  .top { display: flex; justify-content: space-between; gap: 8mm; }
+  .top p { margin: 0; }
+  table { width: 100%; margin: 2mm 0 4mm; border-collapse: collapse; }
+  th, td { padding: 1.5mm 2mm; border: 0.5pt solid #555; text-align: left; vertical-align: top; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  .sign { margin-top: 12mm; break-inside: avoid; }
+  .sign__row { display: flex; align-items: flex-end; gap: 4mm; margin-top: 8mm; }
+  .sign__title { width: 55mm; }
+  .sign__line { flex: 1; border-bottom: 0.5pt solid #000; }
+  .sign__caption { display: flex; gap: 4mm; font-size: 7.5pt; color: #333; text-align: center; }
+  .sign__caption span:first-child { width: 55mm; }
+  .sign__caption span:not(:first-child) { flex: 1; }
+  .stamp { margin-top: 8mm; }
+</style>
+</head>
+<body>
+{% block content %}{% endblock %}
+</body>
+</html>
+{% macro signature(title) %}
+  <div class="sign__row"><span class="sign__title">{{ title }}</span><span class="sign__line"></span><span class="sign__line"></span></div>
+  <div class="sign__caption"><span></span><span>подпись</span><span>расшифровка подписи</span></div>
+{% endmacro %}

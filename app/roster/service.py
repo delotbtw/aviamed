@@ -32,18 +32,6 @@ class RosterService:
         self.audit = audit
         self.settings = settings
 
-    async def team(self, actor: User) -> list[TeamMember]:
-        """List rows plus the coach's athletes who are not listed; never says more than the coach may know."""
-        coach_id = self._coach_id(actor)
-        rows = await self.roster.list_for_coach(coach_id)
-        wards = await self.roster.unlisted_wards(coach_id)
-        # An own athlete typed into the list but not linked yet is shown once, as registered.
-        ward_hashes = {ward.identity_hash for ward in wards}
-        row_hashes = {row.identity_hash for row in rows}
-        members = [self._member(row, row.athlete_id is not None or row.identity_hash in ward_hashes) for row in rows]
-        members += [self._member(ward, True) for ward in wards if ward.identity_hash not in row_hashes]
-        return sorted(members, key=lambda m: (m.last_name.casefold(), m.first_name.casefold(), m.birth_date))
-
     async def add_row(self, data: RosterRowCreate, actor: User, ip: str | None = None) -> TeamMember:
         coach_id = self._coach_id(actor)
         await self.uow.set_lock_timeout(self.settings.schedule_lock_timeout_ms)

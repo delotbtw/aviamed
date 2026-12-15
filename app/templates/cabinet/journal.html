@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, date_field, form_actions %}
+{% block title %}{{ section_title(user, path) }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, path)) }}
+    <section class="sheet" aria-label="Записи журнала">
+      <form class="filters" method="get" action="{{ path }}">
+        <div class="form-grid">
+          {{ date_field("date_from", "Дата осмотра с", values, errors) }}
+          {{ date_field("date_to", "Дата осмотра по", values, errors) }}
+        </div>
+        {{ form_actions("Показать", path, "Сбросить", guard=false) }}
+      </form>
+      <p><button type="button" class="btn" hidden :hidden="false" @click="window.print()">Распечатать</button></p>
+      {% if rows %}
+        <table class="ledger ledger--data">
+          <caption class="visually-hidden">{{ section_title(user, path) }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">№ п/п</th>
+              <th scope="col">Учётный номер</th>
+              <th scope="col">Дата осмотра</th>
+              <th scope="col">ФИО</th>
+              <th scope="col">Дата рождения</th>
+              <th scope="col">Группа здоровья</th>
+              <th scope="col">Медицинская группа</th>
+              <th scope="col">ФИО врача</th>
+              <th scope="col">Категория</th>
+              {% if with_note %}<th scope="col">Примечание</th>{% endif %}
+              <th scope="col">Подпись</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td data-label="№ п/п">{{ row.ordinal }}</td>
+                <td data-label="Учётный номер" class="ledger__when">{{ row.number }}</td>
+                <td data-label="Дата осмотра">{{ row.exam_date|page_date }}</td>
+                <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.full_name }}</td>
+                <td data-label="Дата рождения">{{ row.birth_date|page_date }}</td>
+                <td data-label="Группа здоровья">{{ row.health_group or "" }}</td>
+                <td data-label="Медицинская группа">{{ row.physical_group or "" }}</td>
+                <td data-label="ФИО врача">{{ row.doctor_name }}</td>
+                <td data-label="Категория">{{ category_labels[row.category] }}</td>
+                {% if with_note %}<td data-label="Примечание">{{ row.note or "" }}</td>{% endif %}
+                <td data-label="Подпись"></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="empty">Записей нет</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

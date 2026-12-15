@@ -8,7 +8,14 @@ from enum import StrEnum
 from typing import Literal, Protocol
 
 from app.core.rbac import Role
-from app.models.enums import AppointmentStatus, ApprovalStatus, CaseStatus, ExamStatus, SlotStatus
+from app.models.enums import (
+    AppointmentStatus,
+    ApprovalStatus,
+    CaseStatus,
+    CertificateStatus,
+    ExamStatus,
+    SlotStatus,
+)
 from app.models.system import StatusHistory
 from app.repositories.system import StatusHistoryRepository
 
@@ -22,7 +29,8 @@ type Transitions[S] = dict[tuple[S, S], frozenset[Actor]]
 CASE_TRANSITIONS: Transitions[CaseStatus] = {
     (CaseStatus.REGISTERED, CaseStatus.IN_PROGRESS): _DOCTORS | {Role.REGISTRAR},
     (CaseStatus.IN_PROGRESS, CaseStatus.AWAITING_APPROVAL): frozenset({SYSTEM}),
-    (CaseStatus.IN_PROGRESS, CaseStatus.AWAITING_CONCLUSION): frozenset({SYSTEM}),
+    (CaseStatus.AWAITING_APPROVAL, CaseStatus.AWAITING_CONCLUSION): frozenset({Role.DIRECTOR}),
+    (CaseStatus.AWAITING_APPROVAL, CaseStatus.IN_PROGRESS): frozenset({Role.DIRECTOR}),
     (CaseStatus.AWAITING_CONCLUSION, CaseStatus.COMPLETED): frozenset({Role.SPORTS_DOCTOR}),
     (CaseStatus.REGISTERED, CaseStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),
     (CaseStatus.IN_PROGRESS, CaseStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),
@@ -57,6 +65,13 @@ EXAM_TRANSITIONS: Transitions[ExamStatus] = {
     (ExamStatus.DONE, ExamStatus.ADDITIONAL): frozenset({Role.DIRECTOR}),
 }
 
+
+# SYSTEM: every required step of the case is done (again).
+CERTIFICATE_TRANSITIONS: Transitions[CertificateStatus] = {
+    (CertificateStatus.AWAITING, CertificateStatus.APPROVED): frozenset({Role.DIRECTOR}),
+    (CertificateStatus.AWAITING, CertificateStatus.RETURNED): frozenset({Role.DIRECTOR}),
+    (CertificateStatus.RETURNED, CertificateStatus.AWAITING): frozenset({SYSTEM}),
+}
 
 # SYSTEM: the athlete is found on a coach's list. There is no way back.
 APPROVAL_TRANSITIONS: Transitions[ApprovalStatus] = {

@@ -31,6 +31,16 @@
         <span class="tag tag--accent">{{ case_labels[route.status] }}</span>
         <a class="btn btn--sm" href="/cabinet/cases/{{ route.case_id }}">Карточка обследования</a>
       </div>
+      {% if conclusion %}
+        <p><span class="tag{{ {'admitted': ' tag--ok', 'admitted_restricted': ' tag--extra', 'not_admitted': ' tag--no'}[conclusion.decision] }}">{{ decision_labels[conclusion.decision] }}</span>
+          {% if conclusion.valid_until %}{{ "срок истёк" if conclusion.expired else "до" }} {{ conclusion.valid_until|page_date }}{% endif %}</p>
+        {% if conclusion.restrictions %}<p>Ограничения: {{ conclusion.restrictions }}{% if conclusion.restrictions_term %} ({{ conclusion.restrictions_term }}){% endif %}</p>{% endif %}
+      {% elif route.certificate_status %}
+        <p>Справка 086/у: {{ {"awaiting": "на согласовании у директора", "approved": "согласована, ждёт решения спортивного врача", "returned": "возвращена на дообследование"}[route.certificate_status] }}</p>
+      {% endif %}
+      {% if documents %}
+        <p class="row">{% for href, label in documents %}<a class="btn btn--sm" href="{{ href }}">{{ label }}</a>{% endfor %}</p>
+      {% endif %}
       <ol class="route">
         {% for step in route.steps %}
           {% set state = {"done": "done", "additional": "extra"}.get(step.status, "todo") %}

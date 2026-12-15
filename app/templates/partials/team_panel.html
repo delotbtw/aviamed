@@ -9,28 +9,28 @@
     {% endif %}
   {% endif %}
   {{ form_errors(errors) }}
-  {% if members %}
+  {% if rows %}
   <table class="ledger ledger--data">
-    <caption class="visually-hidden">Команда</caption>
+    <caption class="visually-hidden">Команда и допуск</caption>
     <thead>
       <tr>
         <th scope="col">ФИО</th>
-        <th scope="col">Дата рождения</th>
-        <th scope="col">Учебная группа</th>
-        <th scope="col">Регистрация</th>
+        <th scope="col">Допуск</th>
+        <th scope="col">Действует до</th>
       </tr>
     </thead>
     <tbody>
-      {% for m in members %}
+      {% set tags = {"admitted": " tag--ok", "admitted_restricted": " tag--extra", "not_admitted": " tag--no", "expired": " tag--no"} %}
+      {% for row in rows %}
       <tr>
-        <td data-label="ФИО" class="ledger__title ledger__title--who">{{ m.last_name }} {{ m.first_name }}{% if m.middle_name %} {{ m.middle_name }}{% endif %}</td>
-        <td data-label="Дата рождения">{{ m.birth_date|page_date }}</td>
-        <td data-label="Учебная группа">{{ m.study_group or "" }}</td>
-        <td data-label="Регистрация">{% if m.registered %}<span class="tag tag--ok">Зарегистрирован</span>{% else %}<span class="tag">Не зарегистрирован</span>{% endif %}</td>
+        <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.full_name }}</td>
+        <td data-label="Допуск"><span class="tag{{ tags.get(row.state, '') }}">{{ row.label }}</span></td>
+        <td data-label="Действует до">{% if row.valid_until %}{{ row.valid_until|page_date }}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
+  <p><a class="btn" href="/documents/team-sheet.pdf">Лист команды (PDF)</a></p>
   {% else %}
   <p class="empty">В команде пока никого нет</p>
   {% endif %}

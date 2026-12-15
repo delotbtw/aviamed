@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
 from app.cases.service import CASE_NOT_CANCELLABLE
-from app.composition import BookingServiceDep, CaseServiceDep, ScheduleQueriesDep
+from app.composition import BookingServiceDep, CaseServiceDep, ConclusionServiceDep, ScheduleQueriesDep
 from app.core.deps import CalendarDep, ClientIp, UnitOfWorkDep, UserRepoDep
 from app.core.errors import http_status_for
 from app.core.exceptions import DomainError, InvalidInput, NotFound
@@ -19,8 +19,10 @@ from app.schedule import exceptions as codes
 from app.schedule.schemas import StepAppointmentCreate, TimesQuery
 from app.services.status import CASE_TRANSITIONS
 from app.web import schedule_messages as texts
+from app.web.admission_pages import DECISION_LABELS
 from app.web.dates import local_time, page_date
 from app.web.deps import ApprovalPendingDep, is_htmx, require_page_roles
+from app.web.documents import document_links
 from app.web.forms import ItemId, form_payload, redirect, reload_actor, render
 from app.web.nav import CASES_PATH, PAGE_ACTIONS, ROUTE_PATH
 from app.web.schedule_view import read_day
@@ -114,6 +116,9 @@ def _route_context(user: User, approval_pending: bool, **extra: Any) -> dict[str
         "days": [],
         "more_url": None,
         "error": None,
+        "conclusion": None,
+        "documents": [],
+        "decision_labels": DECISION_LABELS,
         **extra,
     }
 
@@ -122,12 +127,17 @@ def _route_context(user: User, approval_pending: bool, **extra: Any) -> dict[str
 async def route_page(
     request: Request,
     cases: CaseServiceDep,
+    conclusions: ConclusionServiceDep,
     ip: ClientIp,
     user: Annotated[User, Depends(_athletes)],
     approval_pending: ApprovalPendingDep,
     booked: bool = False,
 ):
-    context = _route_context(user, approval_pending, booked=booked, route=await cases.route(user, ip))
+    route = await cases.route(user, ip)
+    context = _route_context(user, approval_pending, booked=booked, route=route)
+    if route is not None:
+        context["conclusion"] = await conclusions.get(user, route.case_id)
+        context["documents"] = document_links(user, route.case_id, route.status, route.certificate_status)
     return render(request, "cabinet/route.html", "cabinet/route.html", context)
 
 
@@ -215,6 +225,7 @@ async def _card_page(
         ),
         "cancelled": cancelled,
         "error": error,
+        "documents": document_links(user, card.id, card.status, card.certificate_status),
     }
     return render(request, "cabinet/case.html", "partials/case_card.html", context, code)
 

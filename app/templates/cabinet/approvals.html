@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, alert %}
+{% block title %}{{ section_title(user, "/cabinet/approvals") }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, "/cabinet/approvals")) }}
+    {% if approved %}{{ alert("success", "Справка согласована.", closable=true) }}{% endif %}
+    {% if returned %}{{ alert("success", "Справка возвращена на дообследование.", closable=true) }}{% endif %}
+    {% for title, rows in sections %}
+      <section class="sheet" aria-labelledby="approvals-{{ loop.index }}">
+        <h2 id="approvals-{{ loop.index }}" class="sheet__title">{{ title }}</h2>
+        {% if rows %}
+          {% set numbered = rows|selectattr("number")|list %}
+          <table class="ledger ledger--data">
+            <thead>
+              <tr><th scope="col">ФИО</th><th scope="col">Программа</th>{% if numbered %}<th scope="col">Номер</th>{% endif %}<th scope="col"><span class="visually-hidden">Действие</span></th></tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.athlete_name }}</td>
+                  <td data-label="Программа">{{ row.program_name }}</td>
+                  {% if numbered %}<td data-label="Номер">{{ row.number or "" }}</td>{% endif %}
+                  <td class="ledger__actions"><a class="btn btn--sm" href="/cabinet/approvals/{{ row.case_id }}" aria-label="Открыть: {{ row.athlete_name }}">Открыть</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="empty">Пусто</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

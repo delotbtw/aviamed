@@ -1,6 +1,6 @@
 """The single place where domain exceptions become HTTP responses."""
 
-from fastapi import FastAPI, HTTPException, Request, status
+from fastapi import FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -56,8 +56,3 @@ async def _handle_validation_error(request: Request, exc: RequestValidationError
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _handle_validation_error)  # type: ignore[arg-type]
     app.add_exception_handler(DomainError, _handle_domain_error)  # type: ignore[arg-type]
-
-
-def not_implemented() -> HTTPException:
-    """Placeholder for endpoints that are in the skeleton but have no logic yet."""
-    return HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Not implemented")

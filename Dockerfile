@@ -18,7 +18,8 @@ COPY alembic.ini ./
 COPY migrations ./migrations
 COPY app ./app
 
-RUN useradd --system --no-create-home app
+# The build leaves a root-owned cache directory; fontconfig must be able to write its own while rendering PDFs.
+RUN useradd --system --no-create-home app && rm -rf /tmp/.cache
 USER app
 
 EXPOSE 8000

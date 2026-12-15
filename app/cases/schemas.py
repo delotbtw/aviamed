@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.enums import AppointmentStatus, CaseStatus, ExamResult, ExamStatus, StressProtocol
+from app.models.enums import AppointmentStatus, CaseStatus, CertificateStatus, ExamResult, ExamStatus, StressProtocol
 
 
 class CaseCreate(BaseModel):
@@ -93,6 +93,7 @@ class RouteRead(BaseModel):
     program_name: str
     status: CaseStatus
     steps: list[RouteStep]
+    certificate_status: CertificateStatus | None = None
 
 
 class CaseCard(CaseRead):
@@ -101,3 +102,7 @@ class CaseCard(CaseRead):
     results_visible: bool
     steps: list[CaseStep]
     other_appointments: list[CaseAppointment]
+    certificate_status: CertificateStatus | None = None
+    certificate_number: str | None = None
+    # The director's comment of the latest return; only for those who act on it.
+    return_comment: str | None = None

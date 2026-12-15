@@ -21,7 +21,9 @@ from app.models.enums import TrainingStage
 from app.models.user import User
 from app.users.schemas import AthleteRegister, UserCreate
 from app.web import messages
+from app.web.admission_pages import router as admission_router
 from app.web.appointment_pages import router as appointment_router
+from app.web.approval_pages import router as approval_router
 from app.web.athlete_pages import router as athlete_router
 from app.web.audit_pages import router as audit_router
 from app.web.dates import local_date, local_time, normalize_dates, page_date, show_dates
@@ -37,6 +39,7 @@ from app.web.deps import (
     require_page_roles,
 )
 from app.web.forms import echo, form_payload, login_context, redirect, reload_actor, render
+from app.web.journal_pages import router as journal_router
 from app.web.lab_pages import router as lab_router
 from app.web.mai_pages import router as mai_router
 from app.web.nav import HOME_PATHS, nav_links
@@ -61,6 +64,9 @@ router.include_router(route_router)
 router.include_router(patient_router)
 router.include_router(lab_router)
 router.include_router(audit_router)
+router.include_router(approval_router)
+router.include_router(admission_router)
+router.include_router(journal_router)
 
 WEB_LOGOUT_PATH = "/auth/web-logout"  # inside the refresh cookie's Path=/auth, so the browser sends the cookie here
 STAFF_ROLES = (Role.DOCTOR, Role.SPORTS_DOCTOR, Role.REGISTRAR, Role.DIRECTOR, Role.COACH, Role.ADMIN)
@@ -211,9 +217,7 @@ async def auth_session(
 
 @router.get("/cabinet")
 async def cabinet(request: Request, user: PageUser):
-    if home := HOME_PATHS.get(user.role):
-        return redirect(request, home)
-    return templates.TemplateResponse(request, "cabinet/index.html", {"user": user})
+    return redirect(request, HOME_PATHS[user.role])
 
 
 @router.get("/cabinet/password")

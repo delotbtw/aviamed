@@ -61,7 +61,6 @@
         </ul>
       </nav>
       <div class="drawer__account">
-        {% if user.role.value == "coach" %}<a class="btn" href="/cabinet">Главная кабинета</a>{% endif %}
         <a class="btn" href="/cabinet/password">Сменить пароль</a>
         <form method="post" action="/logout">
           <button type="submit" class="btn btn--logout">Выйти</button>

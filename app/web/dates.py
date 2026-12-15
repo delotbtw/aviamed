@@ -6,7 +6,7 @@ from datetime import date, datetime, time
 from app.core.config import get_settings
 from app.core.local_time import LocalCalendar
 
-DATE_FIELDS = ("birth_date", "consent_signed_at")
+DATE_FIELDS = ("birth_date", "consent_signed_at", "valid_until")
 DATE_FORMAT_ERROR = "Введите существующую дату в формате дд.мм.гггг"
 TIME_FORMAT_ERROR = "Введите время в формате чч:мм"
 

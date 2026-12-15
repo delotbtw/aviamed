@@ -18,6 +18,7 @@ from app.core.errors import register_exception_handlers
 from app.core.redis import close_redis
 from app.core.templating import APP_DIR
 from app.core.web import origin_check_middleware
+from app.documents.router import router as documents_router
 from app.examinations.router import router as examinations_router
 from app.reference.router import router as reference_router
 from app.schedule.router import router as schedule_router
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
         cases_router,
         examinations_router,
         conclusions_router,
+        documents_router,
         audit_router,
         web_router,
     ):

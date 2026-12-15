@@ -376,7 +376,7 @@ legend + * { clear: both; }
 .document__sign span { flex: 1 1 12rem; padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-print-ink); }
 
 @media print {
-  .masthead, .footer, .toasts, .shell__aside, .shell__scrim, .filter-bar, .form-actions, .row-actions, .btn { display: none !important; }
+  .masthead, .footer, .toasts, .shell__aside, .shell__scrim, .filters, .filter-bar, .form-actions, .row-actions, .btn { display: none !important; }
   body { min-height: 0; background: var(--color-print-paper); color: var(--color-print-ink); }
   .container, .shell, .page { display: block; max-width: none; padding: 0; }
   .sheet { overflow: visible; border: 0; padding: 0; }

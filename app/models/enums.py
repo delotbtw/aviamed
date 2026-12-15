@@ -76,8 +76,20 @@ class StressProtocol(StrEnum):
 
 class Decision(StrEnum):
     ADMITTED = "admitted"
+    ADMITTED_RESTRICTED = "admitted_restricted"
     NOT_ADMITTED = "not_admitted"
-    REEXAMINATION = "reexamination"
+
+
+class CertificateStatus(StrEnum):
+    AWAITING = "awaiting"
+    APPROVED = "approved"
+    RETURNED = "returned"
+
+
+class JournalCategory(StrEnum):
+    SPORT = "sport"
+    PAID = "paid"
+    DMS = "dms"
 
 
 class ProgramCode(StrEnum):

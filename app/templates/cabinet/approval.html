@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head %}
+{% block title %}{{ card.athlete_name }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head(card.athlete_name) }}
+    <p><a class="btn btn--quiet" href="/cabinet/approvals">К списку справок</a></p>
+    {% include "partials/case_card.html" %}
+    {% if certificate.return_comment and not card.return_comment %}
+      <div class="callout" role="note"><p class="callout__title">Комментарий прошлого возврата</p><p>{{ certificate.return_comment }}</p></div>
+    {% endif %}
+    {% if waiting %}
+      <section class="sheet stack" aria-label="Согласование">
+        <form method="post" action="/cabinet/approvals/{{ card.id }}/approve">
+          <button type="submit" class="btn btn--primary">Согласовать</button>
+        </form>
+        <form method="post" action="/cabinet/approvals/{{ card.id }}/return">
+          <fieldset>
+            <legend>Вернуть на дообследование</legend>
+            <div class="check-row">
+              {% for step in returnable %}
+                <label class="check"><input type="checkbox" name="step" value="{{ step.exam_type_id }}"{% if step.exam_type_id in chosen %} checked{% endif %}> {{ step.name }}</label>
+              {% endfor %}
+            </div>
+            <div class="field">
+              <label for="f-comment">Комментарий</label>
+              <textarea id="f-comment" name="comment" maxlength="2000" required>{{ comment }}</textarea>
+            </div>
+          </fieldset>
+          <button type="submit" class="btn btn--danger">Вернуть</button>
+        </form>
+      </section>
+    {% endif %}
+  </div>
+{% endblock %}

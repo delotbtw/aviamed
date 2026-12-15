@@ -42,6 +42,7 @@ from app.models.user import AthleteProfile, CoachProfile, DoctorProfile, StaffPr
 pytest_plugins = (
     "tests.schedule.fixtures",  # clock, settings, slots/appointments factories, invariants
     "tests.cases.support",  # seeded catalog, route doctors, athletes with cases
+    "tests.certificates.support",  # director and sports doctor desk, PDF helpers
 )
 
 DEFAULT_PASSWORD = "Passw0rd-Test"

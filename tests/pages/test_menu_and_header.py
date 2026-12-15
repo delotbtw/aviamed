@@ -18,8 +18,8 @@ LABELS = {  # in display order
     Role.ADMIN: [SCHEDULE, QUEUE, SLOTS, ATHLETES, REGISTER, CREATE_USER, "Журнал действий"],
     Role.DOCTOR: ["Мои пациенты", "Свободные слоты", "Моё расписание"],
     Role.COACH: [TEAM],
-    Role.SPORTS_DOCTOR: [],
-    Role.DIRECTOR: [],
+    Role.SPORTS_DOCTOR: ["Решения о допуске", "Журнал допусков"],
+    Role.DIRECTOR: ["Согласование справок", "Журнал справок"],
 }
 
 
@@ -77,30 +77,14 @@ async def test_M3_current_section_is_marked_only_on_its_link(client, clock, user
     assert by_id(root, "side-nav").find("a", href="/cabinet/slots").attrs["aria-current"] == "page"
 
 
-async def test_M3_coach_cabinet_start_has_side_menu_and_marks_nothing(client, clock, users_by_role, web_session):
-    root = await cabinet(client, users_by_role, web_session, Role.COACH)
-
-    assert "shell__aside--bare" not in by_id(root, "drawer").attrs["class"]  # the menu has a section: desktop column
-    assert by_id(root, "menu-toggle") is not None
-    assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
-    assert [a.attrs["href"] for a in by_id(root, "side-nav").find_all("a")] == ["/cabinet/team"]
-    assert by_id(root, "drawer").find("a", href="/cabinet") is not None
-
-
-@pytest.mark.parametrize("role", [Role.SPORTS_DOCTOR, Role.DIRECTOR])
-async def test_M3_role_without_sections_has_drawer_only_menu(client, clock, users_by_role, web_session, role):
-    root = await cabinet(client, users_by_role, web_session, role)
-
-    assert "shell__aside--bare" in by_id(root, "drawer").attrs["class"]  # phone drawer, no desktop column
-    assert [a for a in root.find_all("a") if a.attrs.get("aria-current")] == []
-    assert by_id(root, "side-nav").find_all("a") == []
-
-
 HOMES = [
     (Role.ADMIN, "/cabinet/schedule"),
     (Role.REGISTRAR, "/cabinet/schedule"),
     (Role.DOCTOR, "/cabinet/slots"),
     (Role.ATHLETE, "/cabinet/route"),
+    (Role.SPORTS_DOCTOR, "/cabinet/admissions"),
+    (Role.DIRECTOR, "/cabinet/approvals"),
+    (Role.COACH, "/cabinet/team"),
 ]
 
 
@@ -149,20 +133,6 @@ async def test_M6_cabinet_start_has_no_greeting_and_no_tiles(client, clock, user
     root = parse(resp.text)
     assert "Здравствуйте" not in by_id(root, "main").text and root.by_class("tile") == []
     assert by_id(root, "next-visit") is None
-
-
-async def test_M6_coach_sees_a_stub_until_wards_page_exists(client, clock, users_by_role, web_session):
-    root = await cabinet(client, users_by_role, web_session, Role.COACH)
-
-    home = by_id(root, "coach-home")
-    assert home is not None and "Раздел со статусом допуска подопечных появится позже" in home.text
-
-
-@pytest.mark.parametrize(("role", "home"), HOMES)
-async def test_M6_only_the_coach_has_the_stub(client, clock, users_by_role, web_session, role, home):
-    root = await cabinet(client, users_by_role, web_session, role, home)
-
-    assert by_id(root, "coach-home") is None
 
 
 @pytest.mark.parametrize("role", list(Role))

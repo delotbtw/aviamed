@@ -1,9 +1,10 @@
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 
-from app.models.enums import AppointmentStatus, CaseStatus, ExamStatus, ProgramCode
-from app.models.medical import Conclusion, Examination, MedicalCase, StressTest
+from app.models.documents import HealthCertificate
+from app.models.enums import AppointmentStatus, CaseStatus, CertificateStatus, ExamStatus, ProgramCode
+from app.models.medical import Examination, MedicalCase, StressTest
 from app.models.reference import ExamProgram, ExamProgramItem, ExamType
 from app.models.schedule import Appointment, Slot
 from app.models.user import User
@@ -11,10 +12,23 @@ from app.repositories.base import BaseRepository
 from app.repositories.schedule import ACTIVE_APPOINTMENTS
 
 CLOSED_CASE_STATUSES = (CaseStatus.COMPLETED, CaseStatus.CANCELLED, CaseStatus.EXPIRED)
+# an approved certificate must not change under the director's signature
+RESULTS_LOCKED_CASE_STATUSES = (*CLOSED_CASE_STATUSES, CaseStatus.AWAITING_CONCLUSION)
 
 
-def _restricted[S: Select](stmt: S, athlete_id: int | None, participant_id: int | None) -> S:
-    """Visibility of cases: the athlete's own ones, or those the doctor takes part in."""
+def _restricted[S: Select](
+    stmt: S,
+    athlete_id: int | None = None,
+    participant_id: int | None = None,
+    certificate: CertificateStatus | None = None,
+    submitted: bool = False,
+) -> S:
+    """Visibility of cases: the athlete's own ones, those the doctor takes part in, or those with a certificate."""
+    if submitted or certificate is not None:
+        has = select(HealthCertificate.id).where(HealthCertificate.case_id == MedicalCase.id)
+        if certificate is not None:
+            has = has.where(HealthCertificate.status == certificate)
+        stmt = stmt.where(has.exists())
     if athlete_id is not None:
         stmt = stmt.where(MedicalCase.athlete_id == athlete_id)
     if participant_id is not None:
@@ -44,16 +58,13 @@ class MedicalCaseRepository(BaseRepository[MedicalCase]):
         result = await self.session.scalars(select(MedicalCase).where(MedicalCase.athlete_id == athlete_id))
         return list(result)
 
-    async def find(
-        self, case_id: int, *, athlete_id: int | None = None, participant_id: int | None = None
-    ) -> MedicalCase | None:
-        stmt = _restricted(select(MedicalCase).where(MedicalCase.id == case_id), athlete_id, participant_id)
+    async def find(self, case_id: int, **visibility: Any) -> MedicalCase | None:
+        """`visibility` is the keyword arguments of `_restricted`."""
+        stmt = _restricted(select(MedicalCase).where(MedicalCase.id == case_id), **visibility)
         return await self.session.scalar(stmt)
 
-    async def list_visible(
-        self, *, athlete_id: int | None = None, participant_id: int | None = None, limit: int = 100, offset: int = 0
-    ) -> list[MedicalCase]:
-        stmt = _restricted(select(MedicalCase), athlete_id, participant_id)
+    async def list_visible(self, *, limit: int = 100, offset: int = 0, **visibility: Any) -> list[MedicalCase]:
+        stmt = _restricted(select(MedicalCase), **visibility)
         stmt = stmt.order_by(MedicalCase.id.desc()).limit(limit).offset(offset)
         return list(await self.session.scalars(stmt))
 
@@ -126,9 +137,11 @@ class ExaminationRepository(BaseRepository[Examination]):
         return [(row.Examination, row.ExamType) for row in await self.session.execute(stmt)]
 
     async def required_steps_done(self, case_id: int) -> bool:
-        stmt = select(
-            func.count(), func.count().filter(Examination.status != ExamStatus.DONE).label("unfinished")
-        ).where(Examination.case_id == case_id, Examination.is_current, Examination.is_required)
+        sent_back = Examination.status == ExamStatus.ADDITIONAL  # blocks even when the step is optional
+        missing = and_(Examination.is_required, Examination.status != ExamStatus.DONE)
+        stmt = select(func.count().filter(Examination.is_required), func.count().filter(or_(missing, sent_back))).where(
+            Examination.case_id == case_id, Examination.is_current
+        )
         total, unfinished = (await self.session.execute(stmt)).one()
         return total > 0 and unfinished == 0
 
@@ -139,10 +152,3 @@ class StressTestRepository(BaseRepository[StressTest]):
     async def by_examinations(self, examination_ids: list[int]) -> dict[int, StressTest]:
         stmt = select(StressTest).where(StressTest.examination_id.in_(examination_ids))
         return {row.examination_id: row for row in await self.session.scalars(stmt)}
-
-
-class ConclusionRepository(BaseRepository[Conclusion]):
-    model = Conclusion
-
-    async def get_by_case(self, case_id: int) -> Conclusion | None:
-        return await self.session.scalar(select(Conclusion).where(Conclusion.case_id == case_id))

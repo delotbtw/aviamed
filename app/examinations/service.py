@@ -7,7 +7,7 @@ import math
 from typing import Any
 
 from app.audit.service import AuditService
-from app.cases.service import CaseService, indicator_views
+from app.cases.service import CaseService, case_visibility, indicator_views
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import Conflict, InvalidInput, NotFound, PermissionDenied
@@ -29,7 +29,7 @@ from app.models.reference import ExamType
 from app.models.schedule import Appointment
 from app.models.user import User
 from app.repositories.examinations import ResultRepository
-from app.repositories.medical import CLOSED_CASE_STATUSES, MedicalCaseRepository, StressTestRepository
+from app.repositories.medical import RESULTS_LOCKED_CASE_STATUSES, MedicalCaseRepository, StressTestRepository
 from app.repositories.schedule import (
     ACTIVE_APPOINTMENTS,
     BOOKABLE_STEP_STATUSES,
@@ -233,13 +233,7 @@ class ExaminationService:
 
     async def get(self, exam_id: int, actor: User, ip: str | None = None) -> ExaminationRead:
         """The view is written to the audit log and committed before the data is returned."""
-        match require(Action.EXAM_RESULT_VIEW, actor):
-            case Scope.OWN:
-                restrictions = {"athlete_id": actor.id}
-            case Scope.PARTICIPATING:
-                restrictions = {"participant_id": actor.id}
-            case _:
-                raise PermissionDenied
+        restrictions = case_visibility(Action.EXAM_RESULT_VIEW, actor)
         case_id = await self.results.case_id_of(exam_id)
         if case_id is None or await self.cases.find(case_id, **restrictions) is None:
             raise NotFound(EXAM_NOT_FOUND)
@@ -263,7 +257,7 @@ class ExaminationService:
         if slot is None or appointment is None or appointment.status not in ACTIVE_APPOINTMENTS:
             raise NotFound(APPOINTMENT_NOT_FOUND)  # a repeated submission ends here
         case = await self.cases.get_for_update(appointment.case_id)
-        if case is None or case.status in CLOSED_CASE_STATUSES:
+        if case is None or case.status in RESULTS_LOCKED_CASE_STATUSES:
             raise Conflict(CASE_CLOSED)
         step = await self.results.current_for_update(appointment.case_id, appointment.exam_type_id)
         exam_type = await self.results.exam_type(appointment.exam_type_id)

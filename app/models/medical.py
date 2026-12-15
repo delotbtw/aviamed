@@ -4,6 +4,7 @@ from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
@@ -98,8 +99,16 @@ class StressTest(IdMixin, TimestampMixin, AuthorshipMixin, Base):
 
 class Conclusion(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     __tablename__ = "conclusions"
+    __table_args__ = (
+        # A refusal has no term; an admission always has one.
+        CheckConstraint("(valid_until IS NULL) = (decision = 'not_admitted')", name="term"),
+        CheckConstraint("decision <> 'admitted_restricted' OR restrictions IS NOT NULL", name="restrictions_text"),
+    )
 
-    number: Mapped[str] = mapped_column(String(64), unique=True)
+    # The record number given when the certificate was approved.
+    number: Mapped[str] = mapped_column(
+        String(64), ForeignKey("health_certificates.number", ondelete="RESTRICT"), unique=True
+    )
     # One conclusion per case.
     case_id: Mapped[int] = mapped_column(ForeignKey("medical_cases.id", ondelete="RESTRICT"), unique=True)
     doctor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
@@ -110,8 +119,7 @@ class Conclusion(IdMixin, TimestampMixin, AuthorshipMixin, Base):
     admitted_gto: Mapped[bool] = mapped_column(Boolean, default=False)
     event_name: Mapped[str | None] = mapped_column(String(255))
     sport_discipline: Mapped[str | None] = mapped_column(String(255))
-    has_restrictions: Mapped[bool] = mapped_column(Boolean, default=False)
     restrictions_term: Mapped[str | None] = mapped_column(Encrypted("conclusions.restrictions_term", str_codec))
     restrictions: Mapped[str | None] = mapped_column(Encrypted("conclusions.restrictions", str_codec))
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    valid_until: Mapped[date] = mapped_column(Date)
+    valid_until: Mapped[date | None] = mapped_column(Date)

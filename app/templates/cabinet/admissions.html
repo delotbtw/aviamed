@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, section_title, alert %}
+{% block title %}{{ section_title(user, "/cabinet/admissions") }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--wide stack">
+    {{ page_head(section_title(user, "/cabinet/admissions")) }}
+    {% if saved %}{{ alert("success", "Решение сохранено, записи внесены в журналы.", closable=true) }}{% endif %}
+    {% for title, rows in sections %}
+      <section class="sheet" aria-labelledby="admissions-{{ loop.index }}">
+        <h2 id="admissions-{{ loop.index }}" class="sheet__title">{{ title }}</h2>
+        {% if rows %}
+          <table class="ledger ledger--data">
+            <thead>
+              <tr><th scope="col">ФИО</th><th scope="col">Программа</th><th scope="col">Номер</th><th scope="col"><span class="visually-hidden">Действие</span></th></tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.athlete_name }}</td>
+                  <td data-label="Программа">{{ row.program_name }}</td>
+                  <td data-label="Номер">{{ row.number }}</td>
+                  <td class="ledger__actions"><a class="btn btn--sm" href="/cabinet/admissions/{{ row.case_id }}" aria-label="Открыть: {{ row.athlete_name }}">Открыть</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <p class="empty">Пусто</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+  </div>
+{% endblock %}

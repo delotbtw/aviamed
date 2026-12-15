@@ -56,6 +56,13 @@ ACTION_LABELS = {
     "token_reuse_detected": "Повторное использование токена",
     "external_login_success": "Вход через ЛК МАИ",
     "external_login_refused": "Отказ во входе через ЛК МАИ",
+    "certificate_approve": "Справка согласована",
+    "certificate_return": "Справка возвращена",
+    "conclusion_issue": "Принято решение о допуске",
+    "certificate_pdf": "Скачана справка",
+    "conclusion_pdf": "Скачано заключение",
+    "team_pdf": "Скачан групповой лист",
+    "journal_view": "Просмотр журнала учёта",
 }
 ENTITY_LABELS = {
     "user": "Пользователь",
@@ -65,6 +72,8 @@ ENTITY_LABELS = {
     "appointment": "Запись",
     "slot": "Слот",
     "consent": "Согласие",
+    "certificate_journal": "Журнал справок",
+    "admission_journal": "Журнал допусков",
 }
 
 

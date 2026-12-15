@@ -2,6 +2,8 @@
 
 from pydantic import ValidationError
 
+from app.certificates import service as certificates
+from app.conclusions import service as conclusions
 from app.core.exceptions import (
     AuthenticationFailed,
     BadRequest,
@@ -33,6 +35,17 @@ _DOMAIN_TEXTS = {
     ALREADY_APPROVED: "Спортсмен уже подтверждён",
     ALREADY_LISTED: ALREADY_LISTED,
     ATHLETE_NOT_APPROVED: ATHLETE_NOT_APPROVED,
+    certificates.ALREADY_DECIDED: "Справка уже согласована или возвращена",
+    certificates.STEPS_NOT_DONE: "Не все обязательные исследования пройдены",
+    certificates.CHOOSE_STEPS: "Отметьте, что нужно пройти повторно",
+    certificates.COMMENT_REQUIRED: "Напишите комментарий, не длиннее 2000 знаков",
+    certificates.STEP_NOT_DONE: "Вернуть можно только пройденное исследование",
+    conclusions.NOT_APPROVED: "Справка ещё не согласована",
+    conclusions.ALREADY_ISSUED: "Решение уже принято",
+    conclusions.TERM_REQUIRED: "Укажите, до какой даты действует допуск",
+    conclusions.TERM_OUT_OF_RANGE: "Срок: не раньше завтрашнего дня и не дольше года",
+    conclusions.TERM_NOT_ALLOWED: "При отказе срок не указывается",
+    conclusions.RESTRICTIONS_REQUIRED: "Опишите ограничения",
     InvalidMaiState.default_message: "Сессия входа не совпадает, начните вход заново",
     InvalidMaiCode.default_message: "Код входа недействителен или устарел, начните вход заново",
     InvalidMaiTicket.default_message: "Ссылка регистрации устарела, войдите через ЛК МАИ заново",

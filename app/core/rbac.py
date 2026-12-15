@@ -25,7 +25,8 @@ class Scope(StrEnum):
     WARDS = "wards"  # coach: assigned athletes only
     PARTICIPATING = "participating"  # doctor: cases where participates
     OWN_SPECIALTY = "own_specialty"  # doctor: own specialty only
-    ISSUED = "issued"  # doctor: only conclusions issued by them
+    SUBMITTED = "submitted"  # director: cases that have a certificate
+    APPROVED = "approved"  # cases whose certificate the director has approved
 
 
 class Action(StrEnum):
@@ -48,6 +49,11 @@ class Action(StrEnum):
     EXAM_RESULT_WRITE = "exam_result_write"
     STRESS_TEST_WRITE = "stress_test_write"
     LAB_RESULT_WRITE = "lab_result_write"
+    CERTIFICATE_APPROVE = "certificate_approve"
+    CERTIFICATE_PDF = "certificate_pdf"
+    CERTIFICATE_JOURNAL_VIEW = "certificate_journal_view"
+    ADMISSION_JOURNAL_VIEW = "admission_journal_view"
+    TEAM_SHEET = "team_sheet"
     CONCLUSION_ISSUE = "conclusion_issue"
     EXAM_RESULT_VIEW = "exam_result_view"
     CLEARANCE_STATUS_VIEW = "clearance_status_view"
@@ -96,27 +102,45 @@ PERMISSIONS: dict[Action, dict[Role, Scope]] = {
     Action.APPOINTMENT_CANCEL: {Role.ADMIN: F, Role.REGISTRAR: F, Role.ATHLETE: OWN},
     Action.APPOINTMENT_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.ATHLETE: OWN},
     Action.CASE_OPEN: {Role.ADMIN: F, Role.REGISTRAR: F},
-    Action.CASE_VIEW: {Role.ADMIN: F, Role.REGISTRAR: F, Role.DOCTOR: Scope.PARTICIPATING, Role.ATHLETE: OWN},
+    Action.CASE_VIEW: {
+        Role.ADMIN: F,
+        Role.REGISTRAR: F,
+        Role.DOCTOR: Scope.PARTICIPATING,
+        Role.SPORTS_DOCTOR: Scope.APPROVED,
+        Role.DIRECTOR: Scope.SUBMITTED,
+        Role.ATHLETE: OWN,
+    },
     Action.ARRIVAL_MARK: {Role.REGISTRAR: F},
     Action.EXAM_RESULT_WRITE: {Role.DOCTOR: OWN},
     Action.STRESS_TEST_WRITE: {Role.DOCTOR: OWN},
     Action.LAB_RESULT_WRITE: {Role.REGISTRAR: F},
     Action.CONCLUSION_ISSUE: {Role.SPORTS_DOCTOR: F},
-    Action.EXAM_RESULT_VIEW: {Role.DOCTOR: Scope.PARTICIPATING, Role.ATHLETE: OWN},
+    Action.EXAM_RESULT_VIEW: {
+        Role.DOCTOR: Scope.PARTICIPATING,
+        Role.SPORTS_DOCTOR: Scope.APPROVED,
+        Role.DIRECTOR: Scope.SUBMITTED,
+        Role.ATHLETE: OWN,
+    },
+    Action.CERTIFICATE_APPROVE: {Role.DIRECTOR: F},
+    Action.CERTIFICATE_PDF: {
+        Role.REGISTRAR: F,
+        Role.SPORTS_DOCTOR: Scope.APPROVED,
+        Role.DIRECTOR: F,
+        Role.ATHLETE: OWN,
+    },
+    Action.CERTIFICATE_JOURNAL_VIEW: {Role.DIRECTOR: F},
+    Action.ADMISSION_JOURNAL_VIEW: {Role.SPORTS_DOCTOR: F},
+    Action.TEAM_SHEET: {Role.COACH: Scope.WARDS},
     Action.CLEARANCE_STATUS_VIEW: {
         Role.ADMIN: F,
         Role.REGISTRAR: F,
         Role.DOCTOR: F,
         Role.SPORTS_DOCTOR: F,
+        Role.DIRECTOR: F,
         Role.ATHLETE: OWN,
         Role.COACH: Scope.WARDS,
     },
-    Action.CONCLUSION_PDF: {
-        Role.REGISTRAR: F,
-        Role.DOCTOR: Scope.ISSUED,
-        Role.SPORTS_DOCTOR: Scope.ISSUED,
-        Role.ATHLETE: OWN,
-    },
+    Action.CONCLUSION_PDF: {Role.REGISTRAR: F, Role.SPORTS_DOCTOR: F, Role.ATHLETE: OWN},
     Action.AUDIT_VIEW: {Role.ADMIN: F},
     Action.ADMIN_PANEL: {Role.ADMIN: F},
     Action.ATHLETE_CARD_VIEW: {Role.ADMIN: R, Role.REGISTRAR: F, Role.ATHLETE: OWN},

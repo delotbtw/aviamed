@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "base.html" import signature %}
+{% block title %}Медицинское заключение № {{ doc.number }}{% endblock %}
+{% block content %}
+  <div class="top">
+    <div><p>{{ doc.org.name }}</p>{% if doc.org.address %}<p class="small">{{ doc.org.address }}</p>{% endif %}</div>
+    <div><p class="small">Приложение № 2 к приказу Минздрава России № 484н</p></div>
+  </div>
+  <h1>Медицинское заключение о допуске к занятиям спортом</h1>
+  <p class="center">Реестровый номер медицинского заключения: {{ doc.number }}</p>
+
+  <table>
+    <tbody>
+      <tr><th scope="row">Фамилия, имя, отчество</th><td>{{ doc.full_name }}</td></tr>
+      <tr><th scope="row">Дата рождения</th><td>{{ doc.birth_date|ru_date }}</td></tr>
+      <tr><th scope="row">Реестровый номер спортсмена</th><td>{{ doc.registry_number or "" }}</td></tr>
+      <tr><th scope="row">Название мероприятия</th><td>{{ doc.event_name or "" }}</td></tr>
+      <tr><th scope="row">Вид спорта</th><td>{{ doc.sport or "" }}</td></tr>
+      <tr><th scope="row">Спортивная дисциплина</th><td>{{ doc.sport_discipline or "" }}</td></tr>
+      <tr><th scope="row">Этап подготовки</th><td>{{ doc.training_stage or "" }}</td></tr>
+    </tbody>
+  </table>
+
+  <p>По результатам медицинского осмотра: <strong>{{ "допущен" if doc.admitted else "не допущен" }}</strong></p>
+  <table>
+    <tbody>
+      {% for name, granted in doc.points %}
+        <tr><th scope="row">{{ name }}</th><td>{{ "да" if granted else "нет" }}</td></tr>
+      {% endfor %}
+      <tr><th scope="row">Ограничения, в том числе физических нагрузок</th><td>{{ "да" if doc.restricted else "нет" }}</td></tr>
+      <tr><th scope="row">Срок ограничения</th><td>{{ doc.restrictions_term or "" }}</td></tr>
+      <tr><th scope="row">Описание ограничений</th><td>{{ doc.restrictions or "" }}</td></tr>
+      <tr><th scope="row">Дата выдачи</th><td>{{ doc.issued_on|ru_date }}</td></tr>
+      <tr><th scope="row">Действительно до</th><td>{{ doc.valid_until|ru_date }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="sign">
+    {{ signature("Врач по спортивной медицине") }}
+    <p class="stamp">М.П.</p>
+  </div>
+{% endblock %}

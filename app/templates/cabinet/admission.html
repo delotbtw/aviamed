@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_head, select, field, date_field, form_errors, form_actions %}
+{% block title %}{{ card.athlete_name }}, АвиаМед{% endblock %}
+{% block content %}
+  <div class="workspace workspace--form stack">
+    {{ page_head(card.athlete_name) }}
+    <p><a class="btn btn--quiet" href="/cabinet/admissions">К списку решений</a></p>
+    {% if conclusion %}
+      <section class="sheet" aria-label="Решение о допуске">
+        <dl class="facts">
+          <div><dt>Решение</dt><dd>{{ decision_labels[conclusion.decision] }}</dd></div>
+          {% if conclusion.valid_until %}<div><dt>Действует до</dt><dd>{{ conclusion.valid_until|page_date }}</dd></div>{% endif %}
+          {% if conclusion.restrictions %}<div><dt>Ограничения</dt><dd>{{ conclusion.restrictions }}</dd></div>{% endif %}
+          {% if conclusion.restrictions_term %}<div><dt>Срок ограничения</dt><dd>{{ conclusion.restrictions_term }}</dd></div>{% endif %}
+        </dl>
+      </section>
+    {% else %}
+      <section class="sheet" aria-label="Решение о допуске">
+        {{ form_errors(errors) }}
+        <form method="post" action="/cabinet/admissions/{{ card.id }}">
+          <fieldset>
+            <legend>Решение о допуске</legend>
+            <div class="form-grid">
+              {{ select("decision", "Решение", decision_options, values, errors, required=true) }}
+              {{ date_field("valid_until", "Действует до", values, errors) }}
+            </div>
+            <div class="check-row">
+              {% for name, label in points %}
+                <label class="check"><input type="checkbox" name="{{ name }}" value="on"{% if values.get(name) == "on" %} checked{% endif %}> {{ label }}</label>
+              {% endfor %}
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Ограничения</legend>
+            <div class="field">
+              <label for="f-restrictions">Описание</label>
+              <textarea id="f-restrictions" name="restrictions" maxlength="2000">{{ values.get("restrictions", "") }}</textarea>
+            </div>
+            {{ field("restrictions_term", "Срок ограничения", values, errors) }}
+          </fieldset>
+          <fieldset>
+            <legend>Мероприятие</legend>
+            <div class="form-grid">
+              {{ field("event_name", "Название мероприятия", values, errors) }}
+              {{ field("sport_discipline", "Спортивная дисциплина", values, errors) }}
+            </div>
+          </fieldset>
+          {{ form_actions("Сохранить решение") }}
+        </form>
+      </section>
+    {% endif %}
+    {% include "partials/case_card.html" %}
+  </div>
+{% endblock %}

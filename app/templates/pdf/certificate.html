@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "base.html" import signature %}
+{% block title %}Медицинская справка № {{ doc.number }}{% endblock %}
+{% block content %}
+  <div class="top">
+    <div><p>{{ doc.org.name }}</p>{% if doc.org.address %}<p class="small">{{ doc.org.address }}</p>{% endif %}</div>
+    <div><p class="small">Медицинская документация</p><p class="small">Учётная форма № 086/у</p></div>
+  </div>
+  <h1>Медицинская справка № {{ doc.number }}</h1>
+  <p class="center small">(врачебное профессионально-консультативное заключение)</p>
+
+  <table>
+    <tbody>
+      <tr><th scope="row">1. Фамилия, имя, отчество</th><td>{{ doc.full_name }}</td></tr>
+      <tr><th scope="row">2. Пол</th><td>{{ doc.sex }}</td></tr>
+      <tr><th scope="row">3. Дата рождения</th><td>{{ doc.birth_date|ru_date }}</td></tr>
+      <tr><th scope="row">4. Место регистрации</th><td></td></tr>
+      <tr><th scope="row">5. Место учёбы</th><td>МАИ{% if doc.faculty %}, {{ doc.faculty }}{% endif %}{% if doc.study_group %}, группа {{ doc.study_group }}{% endif %}</td></tr>
+      <tr><th scope="row">6. Перенесённые заболевания</th><td></td></tr>
+    </tbody>
+  </table>
+
+  <p>7. Осмотры и исследования:</p>
+  <table>
+    <thead><tr><th scope="col">Вид осмотра</th><th scope="col">Дата</th><th scope="col">Итог</th></tr></thead>
+    <tbody>
+      {% for line in doc.examinations %}
+        <tr><td>{{ line.name }}</td><td>{{ line.performed_on|ru_date }}</td><td>{{ line.outcome }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table>
+    <tbody>
+      <tr><th scope="row">8. Группа здоровья</th><td>{{ doc.health_group or "" }}</td></tr>
+      <tr><th scope="row">9. Медицинская группа для занятий физической культурой</th><td>{{ doc.physical_group or "" }}</td></tr>
+      <tr><th scope="row">10. Дата выдачи</th><td>{{ doc.issued_on|ru_date }}</td></tr>
+    </tbody>
+  </table>
+
+  <div class="sign">
+    {{ signature("Врач, заполнивший справку") }}
+    {{ signature("Директор медицинского центра") }}
+    <p class="stamp">М.П.</p>
+  </div>
+{% endblock %}

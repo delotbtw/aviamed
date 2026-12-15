@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "base.html" import signature %}
+{% block title %}Групповой лист допуска{% endblock %}
+{% block content %}
+  <p>{{ doc.org.name }}</p>
+  <h1>Групповой лист допуска</h1>
+  <p class="center">на {{ doc.made_on|ru_date }}</p>
+  <p>{% if doc.sport %}Секция: {{ doc.sport }}. {% endif %}Тренер: {{ doc.coach_name }}</p>
+  <table>
+    <thead><tr><th scope="col">№</th><th scope="col">ФИО</th><th scope="col">Статус</th><th scope="col">Действует до</th></tr></thead>
+    <tbody>
+      {% for row in doc.rows %}
+        <tr><td>{{ loop.index }}</td><td>{{ row.full_name }}</td><td>{{ row.label }}</td><td>{{ row.valid_until|ru_date }}</td></tr>
+      {% else %}
+        <tr><td colspan="4">В группе пока никого нет</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div class="sign">
+    {{ signature("Регистратура медицинского центра") }}
+    <p class="stamp">М.П.</p>
+  </div>
+{% endblock %}

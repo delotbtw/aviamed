@@ -15,17 +15,26 @@ from app.cases.schemas import (
     RouteStep,
     StressTestRead,
 )
+from app.certificates.service import CertificateBuilder
 from app.core.clock import Clock
 from app.core.config import Settings
 from app.core.exceptions import Conflict, InvalidInput, NotFound, PermissionDenied
 from app.core.names import full_name
 from app.core.rbac import Action, Role, Scope, scope_for
 from app.core.uow import UnitOfWork
-from app.models.enums import AppointmentStatus, ApprovalStatus, CaseStatus, ProgramCode, SlotStatus
+from app.models.enums import (
+    AppointmentStatus,
+    ApprovalStatus,
+    CaseStatus,
+    CertificateStatus,
+    ProgramCode,
+    SlotStatus,
+)
 from app.models.medical import Examination, MedicalCase, StressTest
 from app.models.reference import ExamType
 from app.models.schedule import Appointment, Slot
 from app.models.user import User
+from app.repositories.documents import CertificateRepository
 from app.repositories.medical import ExaminationRepository, MedicalCaseRepository, StressTestRepository
 from app.repositories.schedule import (
     ACTIVE_APPOINTMENTS,
@@ -60,17 +69,25 @@ def _require(action: Action, actor: User) -> Scope:
     return scope
 
 
-def _visibility(actor: User) -> dict[str, int]:
-    """Restrictions of the case queries for Action.CASE_VIEW."""
-    match _require(Action.CASE_VIEW, actor):
+def case_visibility(action: Action, actor: User) -> dict[str, Any]:
+    """Restrictions of the case queries for an action that views cases."""
+    match _require(action, actor):
         case Scope.FULL:
             return {}
         case Scope.OWN:
             return {"athlete_id": actor.id}
         case Scope.PARTICIPATING:
             return {"participant_id": actor.id}
+        case Scope.SUBMITTED:
+            return {"submitted": True}
+        case Scope.APPROVED:
+            return {"certificate": CertificateStatus.APPROVED}
         case _:
             raise PermissionDenied
+
+
+# The director's return comment is shown to those who act on it, not to the athlete or the front desk.
+_COMMENT_READERS = frozenset({Role.DOCTOR, Role.DIRECTOR, Role.SPORTS_DOCTOR})
 
 
 class CaseService:
@@ -89,6 +106,8 @@ class CaseService:
         audit: AuditService,
         clock: Clock,
         settings: Settings,
+        certificates: CertificateRepository,
+        certificate_builder: CertificateBuilder,
     ) -> None:
         self.uow = uow
         self.users = users
@@ -101,6 +120,8 @@ class CaseService:
         self.audit = audit
         self.clock = clock
         self.settings = settings
+        self.certificates = certificates
+        self.certificate_builder = certificate_builder
 
     async def open_for(self, athlete_id: int, actor: User, ip: str | None = None) -> MedicalCase | None:
         """Runs in the caller's transaction, which holds the athlete's row (or has just created it).
@@ -202,24 +223,29 @@ class CaseService:
             await self._move_case(case, CaseStatus.IN_PROGRESS, actor.role, actor.id)
         if case.status is CaseStatus.IN_PROGRESS and await self.examinations.required_steps_done(case_id):
             await self._move_case(case, CaseStatus.AWAITING_APPROVAL, SYSTEM, None)
+            await self.certificate_builder.submit(case_id, actor)
 
     async def list_for(
         self, actor: User, *, athlete_id: int | None = None, limit: int = 100, offset: int = 0
     ) -> list[MedicalCase]:
         """Cases visible to the actor; `athlete_id` narrows the list and never widens it."""
-        restrictions = _visibility(actor)
+        restrictions = case_visibility(Action.CASE_VIEW, actor)
         if athlete_id is not None and restrictions.setdefault("athlete_id", athlete_id) != athlete_id:
             return []
         return await self.cases.list_visible(**restrictions, limit=limit, offset=offset)
 
     async def card(self, actor: User, case_id: int, ip: str | None = None) -> CaseCard:
         """The view is written to the audit log and committed before the data is returned."""
-        case = await self.cases.find(case_id, **_visibility(actor))
+        case = await self.cases.find(case_id, **case_visibility(Action.CASE_VIEW, actor))
         if case is None:
             raise NotFound(CASE_NOT_FOUND)
         results_visible = scope_for(Action.EXAM_RESULT_VIEW, actor.role) is not None
         titles = await self.cases.titles(case.id)
         steps, others = await self._steps(case, results=results_visible)
+        certificate = await self.certificates.by_case(case.id)
+        comment = None
+        if certificate is not None and certificate.status is CertificateStatus.RETURNED:
+            comment = certificate.return_comment if actor.role in _COMMENT_READERS else None
         card = CaseCard(
             **CaseRead.model_validate(case).model_dump(),
             athlete_name=full_name(titles.last_name, titles.first_name, titles.middle_name),
@@ -227,6 +253,9 @@ class CaseService:
             results_visible=results_visible,
             steps=steps,
             other_appointments=others,
+            certificate_status=certificate.status if certificate is not None else None,
+            certificate_number=certificate.number if certificate is not None else None,
+            return_comment=comment,
         )
         await self._log_view(actor, case.id, ip)
         return card
@@ -240,11 +269,13 @@ class CaseService:
             return None
         titles = await self.cases.titles(case.id)
         steps, _ = await self._steps(case, results=False)
+        certificate = await self.certificates.by_case(case.id)
         route = RouteRead(
             case_id=case.id,
             program_name=titles.program_name,
             status=case.status,
             steps=[RouteStep(**step.model_dump(exclude={"attempts"})) for step in steps],
+            certificate_status=certificate.status if certificate is not None else None,
         )
         await self._log_view(actor, case.id, ip)
         return route

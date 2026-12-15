@@ -33,12 +33,8 @@ async def test_F1_page_head_has_only_the_title(client, clock, users_by_role, web
     assert not [n for n in root.walk() if "lead" in (n.attrs.get("class") or "") or "page-head__lead" in str(n.attrs)]
 
 
-@pytest.mark.parametrize("path", ["/login", "/cabinet"])
-async def test_F1_EXTRA_login_and_cabinet_start_have_no_caption(client, clock, users_by_role, web_session, path):
-    if path == "/cabinet":
-        web_session(client, users_by_role[Role.COACH])  # the only role whose cabinet start is a page
-
-    root = parse((await client.get(path)).text)
+async def test_F1_EXTRA_login_has_no_caption(client, clock):
+    root = parse((await client.get("/login")).text)
 
     [head] = root.find_all("header", **{"class": "page-head"})
     assert [c.tag for c in head.children if not isinstance(c, str)] == ["h1"]

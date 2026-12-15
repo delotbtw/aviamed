@@ -13,6 +13,8 @@ from app.auth.rate_limit import AttemptLimiter, IpLimiter, RedisAttemptLimiter, 
 from app.auth.service import AuthService
 from app.auth.tokens import TokenBlacklist, TokenService
 from app.cases.service import CaseService
+from app.certificates.service import CertificateBuilder, CertificateService
+from app.conclusions.service import ConclusionService
 from app.core.deps import (
     AccessTokensDep,
     CalendarDep,
@@ -25,10 +27,14 @@ from app.core.deps import (
 )
 from app.core.rbac import Role
 from app.core.security import Argon2PasswordHasher, PasswordHasher
+from app.documents.renderer import DocumentRenderer
+from app.documents.service import DocumentService
 from app.examinations.lab import LabService
 from app.examinations.service import AttemptRecorder, ExaminationService
 from app.mai.provider import DEMO_STUDENTS, DemoMaiProvider
 from app.mai.service import MaiService, RegistrationTickets
+from app.repositories.conclusions import ConclusionRepository
+from app.repositories.documents import CertificateRepository, JournalRepository
 from app.repositories.examinations import ResultRepository
 from app.repositories.external_identity import ExternalIdentityRepository
 from app.repositories.medical import ExaminationRepository, MedicalCaseRepository, StressTestRepository
@@ -53,6 +59,7 @@ from app.repositories.user import (
     StaffProfileRepository,
 )
 from app.roster.service import RosterService
+from app.roster.team import TeamSheetService
 from app.schedule.attendance import AttendanceService
 from app.schedule.booking import BookingService
 from app.schedule.planning import SlotPlanner
@@ -118,11 +125,13 @@ def get_case_service(
     clock: ClockDep,
     settings: SettingsDep,
 ) -> CaseService:
+    examinations = ExaminationRepository(session)
+    certificates = CertificateRepository(session)
     return CaseService(
         uow,
         users,
         MedicalCaseRepository(session),
-        ExaminationRepository(session),
+        examinations,
         StressTestRepository(session),
         SlotRepository(session),
         AppointmentRepository(session),
@@ -130,10 +139,104 @@ def get_case_service(
         audit,
         clock,
         settings,
+        certificates,
+        CertificateBuilder(certificates, examinations, status_changer),
     )
 
 
 CaseServiceDep = Annotated[CaseService, Depends(get_case_service)]
+
+# --------------------------------------------------------------------------- certificates, decisions, printed forms
+
+
+def get_certificate_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+) -> CertificateService:
+    return CertificateService(
+        uow,
+        CertificateRepository(session),
+        MedicalCaseRepository(session),
+        ExaminationRepository(session),
+        ResultRepository(session),
+        status_changer,
+        audit,
+        clock,
+        calendar,
+        settings,
+    )
+
+
+def get_conclusion_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    users: UserRepoDep,
+    status_changer: StatusChangerDep,
+    audit: AuditDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+) -> ConclusionService:
+    return ConclusionService(
+        uow,
+        users,
+        MedicalCaseRepository(session),
+        ExaminationRepository(session),
+        CertificateRepository(session),
+        ConclusionRepository(session),
+        JournalRepository(session),
+        status_changer,
+        audit,
+        clock,
+        calendar,
+        settings,
+    )
+
+
+def get_team_sheet_service(session: SessionDep, clock: ClockDep, calendar: CalendarDep) -> TeamSheetService:
+    return TeamSheetService(CoachRosterRepository(session), clock, calendar)
+
+
+TeamSheetDep = Annotated[TeamSheetService, Depends(get_team_sheet_service)]
+
+
+@lru_cache
+def get_document_renderer() -> DocumentRenderer:
+    return DocumentRenderer()
+
+
+def get_document_service(
+    session: SessionDep,
+    uow: UnitOfWorkDep,
+    team: TeamSheetDep,
+    renderer: Annotated[DocumentRenderer, Depends(get_document_renderer)],
+    audit: AuditDep,
+    clock: ClockDep,
+    calendar: CalendarDep,
+    settings: SettingsDep,
+) -> DocumentService:
+    return DocumentService(
+        uow,
+        MedicalCaseRepository(session),
+        CertificateRepository(session),
+        ConclusionRepository(session),
+        team,
+        renderer,
+        audit,
+        clock,
+        calendar,
+        settings,
+    )
+
+
+CertificateServiceDep = Annotated[CertificateService, Depends(get_certificate_service)]
+ConclusionServiceDep = Annotated[ConclusionService, Depends(get_conclusion_service)]
+DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
 
 # --------------------------------------------------------------------------- examinations
 

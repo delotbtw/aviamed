@@ -26,15 +26,22 @@ CASES_PATH = "/cabinet/cases"
 PATIENTS_PATH = "/cabinet/patients"
 LAB_PATH = "/cabinet/lab"
 AUDIT_PATH = "/cabinet/audit"
+APPROVALS_PATH = "/cabinet/approvals"
+ADMISSIONS_PATH = "/cabinet/admissions"
+CERTIFICATE_JOURNAL_PATH = "/cabinet/journals/certificates"
+ADMISSION_JOURNAL_PATH = "/cabinet/journals/admissions"
 
 ATHLETE_LIST_ROLES = roles_for(Action.ATHLETE_CARD_VIEW) - {Role.ATHLETE}  # an athlete has no list, only his own form
 
-# Where "/cabinet" leads: the main section of the role. Roles not listed here stay on the cabinet page.
+# Where "/cabinet" leads: the main section of the role.
 HOME_PATHS: dict[Role, str] = {
     Role.ADMIN: SCHEDULE_PATH,
     Role.REGISTRAR: SCHEDULE_PATH,
     Role.DOCTOR: SLOTS_PATH,
     Role.ATHLETE: ROUTE_PATH,
+    Role.DIRECTOR: APPROVALS_PATH,
+    Role.SPORTS_DOCTOR: ADMISSIONS_PATH,
+    Role.COACH: TEAM_PATH,
 }
 
 # Page -> the action that gates it. Pages and the menu both read this, so a link never leads to a 403.
@@ -46,10 +53,30 @@ PAGE_ACTIONS: dict[str, Action] = {
     PATIENTS_PATH: Action.EXAM_RESULT_WRITE,
     LAB_PATH: Action.LAB_RESULT_WRITE,
     AUDIT_PATH: Action.AUDIT_VIEW,
+    APPROVALS_PATH: Action.CERTIFICATE_APPROVE,
+    ADMISSIONS_PATH: Action.CONCLUSION_ISSUE,
+    CERTIFICATE_JOURNAL_PATH: Action.CERTIFICATE_JOURNAL_VIEW,
+    ADMISSION_JOURNAL_PATH: Action.ADMISSION_JOURNAL_VIEW,
 }
 
 # (roles that see the link, link), shown after the schedule pages.
 _LINKS: tuple[tuple[frozenset[Role], NavLink], ...] = (
+    (
+        roles_for(Action.CERTIFICATE_APPROVE),
+        NavLink(APPROVALS_PATH, "Согласование справок", "Проверить результаты и согласовать или вернуть", "Допуск"),
+    ),
+    (
+        roles_for(Action.CONCLUSION_ISSUE),
+        NavLink(ADMISSIONS_PATH, "Решения о допуске", "Согласованные справки и решение по ним", "Допуск"),
+    ),
+    (
+        roles_for(Action.CERTIFICATE_JOURNAL_VIEW),
+        NavLink(CERTIFICATE_JOURNAL_PATH, "Журнал справок", "Выданные справки за период", "Журналы"),
+    ),
+    (
+        roles_for(Action.ADMISSION_JOURNAL_VIEW),
+        NavLink(ADMISSION_JOURNAL_PATH, "Журнал допусков", "Решения о допуске за период", "Журналы"),
+    ),
     (
         ATHLETE_LIST_ROLES,
         NavLink(ATHLETES_PATH, "Спортсмены", "Список спортсменов и их карточки", _ACCOUNT_GROUP),
