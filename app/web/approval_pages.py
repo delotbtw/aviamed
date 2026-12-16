@@ -10,7 +10,7 @@ from app.core.deps import ClientIp, UnitOfWorkDep, UserRepoDep
 from app.core.errors import http_status_for
 from app.core.exceptions import DomainError, NotFound
 from app.core.rbac import Action, roles_for
-from app.models.enums import CertificateStatus, ExamStatus
+from app.models.enums import CaseStatus, CertificateStatus, ExamStatus
 from app.models.user import User
 from app.web import schedule_messages as texts
 from app.web.deps import require_page_roles
@@ -33,8 +33,10 @@ async def approvals_page(
     returned: bool = False,
 ):
     grouped = await service.overview(user)
+    # a case taken back for an optional step keeps its certificate awaiting, with nothing to decide yet
+    waiting = [r for r in grouped[CertificateStatus.AWAITING] if r.case_status is CaseStatus.AWAITING_APPROVAL]
     sections = [
-        ("Ждут согласования", grouped[CertificateStatus.AWAITING]),
+        ("Ждут согласования", waiting),
         ("Возвращены на дообследование", grouped[CertificateStatus.RETURNED]),
         ("Согласованы", grouped[CertificateStatus.APPROVED]),
     ]
@@ -64,7 +66,7 @@ async def _approval_page(
         "user": user,
         "card": card,
         "certificate": certificate,
-        "waiting": certificate.status is CertificateStatus.AWAITING,
+        "waiting": certificate.status is CertificateStatus.AWAITING and card.status is CaseStatus.AWAITING_APPROVAL,
         "returnable": [step for step in card.steps if step.status is ExamStatus.DONE],
         "documents": document_links(user, card.id, card.status, certificate.status),
         "can_cancel": False,

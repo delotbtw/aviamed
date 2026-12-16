@@ -4,7 +4,7 @@ import pytest
 
 from app.core.rbac import Role
 from tests.conftest import UserInfo
-from tests.helpers import STRONG_PASSWORD
+from tests.helpers import STRONG_PASSWORD, athlete_payload
 from tests.pages.dom import parse
 from tests.registration.forms import register_form, roster_row
 from tests.schedule.support import at, book, set_proxy
@@ -140,3 +140,27 @@ async def test_A16_audit_log_holds_no_names_dates_or_identifiers(
         "newcomer@example.com",
     ):
         assert secret not in dump, secret
+
+
+@pytest.mark.parametrize("staff_picks_coach", [True, False])
+async def test_athlete_registered_by_staff_is_not_approved_a_second_time(
+    client, coach, make_user, registrar, sport, web_session, sql, staff_picks_coach
+):
+    other = await make_user(Role.COACH)
+    for owner in (coach, other):
+        web_session(client, owner)
+        assert (await client.post(TEAM, data=roster_row())).status_code == 303
+    client.cookies.clear()
+    extra = {"coach_id": coach.id} if staff_picks_coach else {}
+    payload = athlete_payload(last_name="Пробный", first_name="Тимур", birth_date="1999-04-17", **extra)
+    created = await client.post("/users/athletes", json=payload, headers=registrar.headers)
+    assert created.status_code == 201, created.text
+
+    resp = await client.post(REGISTER, data=register_form(sport))
+
+    assert resp.status_code == 303
+    athlete = await account(sql)
+    assert (await profile(sql, athlete.id))["approval_status"] == "pending"
+    assert await sql("SELECT id FROM medical_cases WHERE athlete_id = :a", a=athlete.id) == []
+    linked = await sql("SELECT coach_id FROM coach_roster WHERE athlete_id = :a", a=created.json()["id"])
+    assert linked == ([{"coach_id": coach.id}] if staff_picks_coach else [])

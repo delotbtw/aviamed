@@ -101,3 +101,15 @@ async def test_term_expiry_is_computed_when_read(office, pupil, coach, clock):
     assert "Срок истёк" not in (await office.get(coach, "/cabinet/team")).text
     clock.set(NOW + timedelta(days=9))
     assert "Срок истёк" in (await office.get(coach, "/cabinet/team")).text
+
+
+async def test_admission_to_nothing_is_rejected_and_explained_on_the_page(office, pupil):
+    case_id = await office.approved_case(pupil)
+
+    for decision in ("admitted", "admitted_restricted"):
+        assert (await office.decide(case_id, decision, admitted_training=False)).status_code == 422
+    form = {"decision": "admitted", "valid_until": "02.05.2027"}
+    page = await office.post(office.sports_doctor, f"/cabinet/admissions/{case_id}", form)
+
+    assert page.status_code == 422 and "Отметьте, к чему допущен спортсмен" in page.text
+    assert await office.written() == NOTHING_WRITTEN

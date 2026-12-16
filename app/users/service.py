@@ -124,11 +124,12 @@ class AthleteRegistrationService:
             middle_name=data.middle_name,
             phone=data.phone,
         )
-        await self.athletes.add(
+        identity = identity_fingerprint(data.last_name, data.first_name, data.middle_name, data.birth_date)
+        profile = await self.athletes.add(
             AthleteProfile(
                 user_id=user.id,
                 birth_date=data.birth_date,
-                identity_hash=identity_fingerprint(data.last_name, data.first_name, data.middle_name, data.birth_date),
+                identity_hash=identity,
                 sex=data.sex,
                 faculty=data.faculty,
                 study_group=data.study_group,
@@ -138,6 +139,12 @@ class AthleteRegistrationService:
                 coach_id=data.coach_id,
             )
         )
+        rows = await self.athletes.lock_unlinked_roster(identity, coach_id=data.coach_id)
+        if len(rows) == 1:
+            [row] = rows
+            row.athlete_id = user.id
+            row.updated_by = actor.id
+            profile.coach_id = row.coach_id
         try:
             consent = await self.consents.add(
                 Consent(

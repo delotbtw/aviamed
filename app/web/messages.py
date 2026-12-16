@@ -46,6 +46,7 @@ _DOMAIN_TEXTS = {
     conclusions.TERM_OUT_OF_RANGE: "Срок: не раньше завтрашнего дня и не дольше года",
     conclusions.TERM_NOT_ALLOWED: "При отказе срок не указывается",
     conclusions.RESTRICTIONS_REQUIRED: "Опишите ограничения",
+    conclusions.SCOPE_REQUIRED: "Отметьте, к чему допущен спортсмен",
     InvalidMaiState.default_message: "Сессия входа не совпадает, начните вход заново",
     InvalidMaiCode.default_message: "Код входа недействителен или устарел, начните вход заново",
     InvalidMaiTicket.default_message: "Ссылка регистрации устарела, войдите через ЛК МАИ заново",

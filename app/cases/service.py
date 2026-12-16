@@ -221,9 +221,12 @@ class CaseService:
         if case.status is CaseStatus.REGISTERED:
             case.updated_by = actor.id
             await self._move_case(case, CaseStatus.IN_PROGRESS, actor.role, actor.id)
-        if case.status is CaseStatus.IN_PROGRESS and await self.examinations.required_steps_done(case_id):
+        done = await self.examinations.required_steps_done(case_id)
+        if case.status is CaseStatus.IN_PROGRESS and done:
             await self._move_case(case, CaseStatus.AWAITING_APPROVAL, SYSTEM, None)
             await self.certificate_builder.submit(case_id, actor)
+        elif case.status is CaseStatus.AWAITING_APPROVAL and not done:
+            await self._move_case(case, CaseStatus.IN_PROGRESS, SYSTEM, None)  # the step can be booked again
 
     async def list_for(
         self, actor: User, *, athlete_id: int | None = None, limit: int = 100, offset: int = 0

@@ -130,7 +130,8 @@ class AthleteSelfRegistrationService:
         )
 
         rows = await self.athletes.lock_unlinked_roster(identity)
-        if len(rows) == 1:
+        # asked after the lock: a parallel registration of the same person has committed by now
+        if len(rows) == 1 and not await self.athletes.has_namesake(identity, user.id):
             [row] = rows
             row.athlete_id = user.id
             row.updated_by = user.id

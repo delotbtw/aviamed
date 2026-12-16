@@ -95,3 +95,14 @@ async def test_EXTRA_booking_racing_with_case_cancel_leaves_no_active_appointmen
         assert booked.status_code in (201, 404, 409), (booked.status_code, booked.text, iso(start))
         assert await sql("SELECT id FROM appointments WHERE status <> 'cancelled'") == []
     await assert_schedule_invariants(sql)
+
+
+async def test_doctor_of_a_missed_appointment_does_not_see_the_case(clinic, athlete, sql):
+    case_id = await clinic.open_case(athlete)
+    appointment_id = await clinic.appoint(athlete, "therapist")
+    doctor = clinic.doctor_of("therapist")
+    assert (await clinic.client.get(f"/cases/{case_id}", headers=doctor.headers)).status_code == 200
+
+    await sql("UPDATE appointments SET status = 'no_show' WHERE id = :i", i=appointment_id)
+
+    assert (await clinic.client.get(f"/cases/{case_id}", headers=doctor.headers)).status_code == 404

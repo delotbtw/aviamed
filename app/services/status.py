@@ -30,7 +30,7 @@ CASE_TRANSITIONS: Transitions[CaseStatus] = {
     (CaseStatus.REGISTERED, CaseStatus.IN_PROGRESS): _DOCTORS | {Role.REGISTRAR},
     (CaseStatus.IN_PROGRESS, CaseStatus.AWAITING_APPROVAL): frozenset({SYSTEM}),
     (CaseStatus.AWAITING_APPROVAL, CaseStatus.AWAITING_CONCLUSION): frozenset({Role.DIRECTOR}),
-    (CaseStatus.AWAITING_APPROVAL, CaseStatus.IN_PROGRESS): frozenset({Role.DIRECTOR}),
+    (CaseStatus.AWAITING_APPROVAL, CaseStatus.IN_PROGRESS): frozenset({Role.DIRECTOR, SYSTEM}),
     (CaseStatus.AWAITING_CONCLUSION, CaseStatus.COMPLETED): frozenset({Role.SPORTS_DOCTOR}),
     (CaseStatus.REGISTERED, CaseStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),
     (CaseStatus.IN_PROGRESS, CaseStatus.CANCELLED): frozenset({Role.REGISTRAR, Role.ADMIN}),

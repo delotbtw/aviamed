@@ -37,7 +37,7 @@ def _restricted[S: Select](
             .join(Slot, Slot.id == Appointment.slot_id)
             .where(
                 Appointment.case_id == MedicalCase.id,
-                Appointment.status != AppointmentStatus.CANCELLED,
+                Appointment.status.not_in((AppointmentStatus.CANCELLED, AppointmentStatus.NO_SHOW)),
                 Slot.doctor_id == participant_id,
             )
             .exists()

@@ -36,6 +36,7 @@ TERM_REQUIRED = "An admission needs a term"
 TERM_OUT_OF_RANGE = "The term is from tomorrow up to one year"
 TERM_NOT_ALLOWED = "A refusal has no term"
 RESTRICTIONS_REQUIRED = "Describe the restrictions"
+SCOPE_REQUIRED = "Mark what the athlete is admitted to"
 
 CERTIFICATE_JOURNAL = "certificates"
 ADMISSION_JOURNAL = "admissions"
@@ -210,6 +211,10 @@ class ConclusionService:
             raise InvalidInput(TERM_OUT_OF_RANGE)
         if data.decision is Decision.ADMITTED_RESTRICTED and not (data.restrictions or "").strip():
             raise InvalidInput(RESTRICTIONS_REQUIRED)
+        if not any(
+            (data.admitted_training, data.admitted_competitions, data.admitted_physical_events, data.admitted_gto)
+        ):
+            raise InvalidInput(SCOPE_REQUIRED)
 
     async def _locked(self, case_id: int) -> tuple[MedicalCase, HealthCertificate]:
         """Everything the decision relies on, read again under the case lock."""

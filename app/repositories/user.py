@@ -113,6 +113,13 @@ class AthleteProfileRepository(BaseRepository[AthleteProfile]):
         with domain_errors():
             return list(await self.session.scalars(stmt))
 
+    async def has_namesake(self, identity_hash: str, athlete_id: int) -> bool:
+        """Another athlete with the same full name and birth date."""
+        stmt = select(AthleteProfile.user_id).where(
+            AthleteProfile.identity_hash == identity_hash, AthleteProfile.user_id != athlete_id
+        )
+        return await self.session.scalar(stmt.limit(1)) is not None
+
     async def roster_coaches(self, identity_hash: str) -> list[User]:
         """Active coaches who hold an unlinked row with this fingerprint."""
         stmt = (
