@@ -1,6 +1,6 @@
 """Printed forms: the sample mark, what must never be printed, access and the audit of downloads."""
 
-from tests.cases.support import DOCTOR_SURNAMES
+from tests.cases.support import DOCTOR_SURNAMES, SHORT_ROUTE
 from tests.certificates.support import SAMPLE_MARK, pdf_pages, squeeze
 
 OGRN = "1027700000001"
@@ -82,3 +82,18 @@ async def test_documents_that_are_not_ready_are_not_found(office, pupil, registr
     assert (await office.approve(case_id)).status_code == 303
     assert pdf_pages(await office.get(registrar, urls["certificate_pdf"]))
     assert (await office.get(pupil, urls["conclusion_pdf"])).status_code == 404
+
+
+async def test_step_without_an_overall_result_is_printed_as_performed(office, pupil, registrar):
+    case_id = await office.submit(pupil)
+    lab = office.clinic.exam["lab_tests"]
+    await office.sql("UPDATE examinations SET result = NULL WHERE case_id = :c AND exam_type_id = :t", c=case_id, t=lab)
+    assert (await office.approve(case_id)).status_code == 303
+    [exam] = await office.sql("SELECT name FROM exam_types WHERE id = :t", t=lab)
+
+    url = _urls(case_id)["certificate_pdf"]
+    text = squeeze(" ".join(pdf_pages(await office.get(registrar, url))))
+
+    assert squeeze(f"{exam['name']} 02.11.2026 выполнено") in text, text
+    assert text.count("выполнено") == 1, text
+    assert text.count("норма") == len(SHORT_ROUTE) - 1, text

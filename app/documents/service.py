@@ -33,6 +33,7 @@ _OUTCOMES = {
     ExamResult.DEVIATION: "есть отклонения",
     ExamResult.CONTRAINDICATION: "есть противопоказания",
 }
+_PERFORMED = "выполнено"
 _STAGES = {
     TrainingStage.MASS: "массовый спорт",
     TrainingStage.TRAINING: "учебно-тренировочный этап",
@@ -89,7 +90,7 @@ class DocumentService:
                 ExamLine(
                     name=step.name,
                     performed_on=self.calendar.day_of(step.performed_at) if step.performed_at else None,
-                    outcome=_OUTCOMES.get(step.result, ""),
+                    outcome=_OUTCOMES.get(step.result, _PERFORMED),
                 )
                 for step in await self.certificates.completed_steps(case.id)
             ],

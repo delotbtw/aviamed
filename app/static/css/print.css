@@ -5,6 +5,15 @@
 .document__blank + .document__blank { display: block; width: 100%; }
 @page { size: A4; margin: 15mm; }
 @media print {
-  .document { font-size: 10.5pt; }
+  .document { display: block; font-size: 10pt; line-height: 1.3; }
+  .document > * + * { margin-top: 2.5mm; }
+  .document > p + p { margin-top: 1mm; }
+  .document__stamp { width: fit-content; }
+  .document h2 ~ h2 { margin-top: 0; break-before: page; }
+  .document .ledger { font-size: inherit; }
+  .document .ledger th, .document .ledger td { padding-block: 1mm; }
+  .document h2 ~ .ledger th { width: 25%; }
+  .document__sign { padding-top: 8mm; }
+  .document .ledger ~ p, .document__sign { break-before: avoid; }
   .document tr, .document__sign { break-inside: avoid; }
 }
