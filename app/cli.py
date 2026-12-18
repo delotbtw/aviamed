@@ -3,6 +3,7 @@
 python -m app.cli create-admin --email ...      # ADMIN_PASSWORD
 python -m app.cli seed-reference                # specialties, examination types, route programs
 python -m app.cli seed-demo                     # DEMO_PASSWORD (optional), demo data only
+python -m app.cli seed-demo --reset             # erase everything and seed again (same guards)
 """
 
 import argparse
@@ -12,12 +13,12 @@ import os
 import sys
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from functools import partial
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_sessionmaker
 
 import app.models  # noqa: F401  (register all mappers)
-from app.audit.service import AuditService
 from app.core.clock import SystemClock
 from app.core.config import get_settings
 from app.core.db import Database
@@ -27,6 +28,7 @@ from app.core.rbac import Role
 from app.core.security import Argon2PasswordHasher
 from app.core.uow import SqlAlchemyUnitOfWork
 from app.core.validators import check_password_policy, normalize_email
+from app.models import Base
 from app.models.user import StaffProfile, User
 from app.reference.catalog import CatalogSync
 from app.repositories.reference import (
@@ -34,29 +36,19 @@ from app.repositories.reference import (
     ExamProgramRepository,
     ExamTypeRepository,
     SpecialtyRepository,
-    SportRepository,
 )
-from app.repositories.schedule import AppointmentRepository, SlotRepository
-from app.repositories.system import AuditLogRepository, ConsentRepository, StatusHistoryRepository
-from app.repositories.user import (
-    AthleteProfileRepository,
-    CoachProfileRepository,
-    DoctorProfileRepository,
-    StaffProfileRepository,
-    UserRepository,
-)
+from app.repositories.user import StaffProfileRepository, UserRepository
 from app.seed import (
     DEMO_DOMAIN,
+    DEMO_EMAILS,
     DEMO_PASSWORD,
     CachedHasher,
     DemoLogin,
-    DemoReference,
     DemoResult,
     DemoSeeder,
-    DemoUsers,
 )
-from app.seed_schedule import DemoAppointments, DemoSlots
-from app.services.status import StatusChanger
+from app.seed_desk import DemoStage
+from app.seed_story import SHOW_LAPTOPS, SHOW_PER_LAPTOP
 from app.users.accounts import AccountCreator
 
 ATHLETES_SHOWN = 3
@@ -118,47 +110,55 @@ class ForeignDatabase(Exception):
     """The database holds real (non-demo) users."""
 
 
+class UnknownDatabase(Exception):
+    """The database is not empty and was not made by the demo seed."""
+
+
+Connectable = AsyncSession | AsyncConnection
+
+
+async def _has_foreign_users(source: Connectable) -> bool:
+    foreign = select(func.count()).select_from(User).where(~User.email.like(f"%@{DEMO_DOMAIN}"))
+    return bool(await source.scalar(foreign))
+
+
+async def _play_demo(sessions: Callable[[], AsyncSession], password: str) -> DemoResult:
+    """Composition root of the demo seed. The demo route is the short one whatever the settings say."""
+    settings = get_settings().model_copy(update={"route_program": "short"})
+    stage = DemoStage(
+        sessions,
+        LocalCalendar(settings.schedule_timezone),
+        SystemClock().now(),
+        settings,
+        CachedHasher(Argon2PasswordHasher()),
+    )
+    return await DemoSeeder(stage, _catalog, password).seed()
+
+
 async def seed_demo_full(db: Database, password: str = DEMO_PASSWORD) -> DemoResult:
-    """Composition root of the demo seed: one session, blocks committed by `DemoSeeder`."""
     async with db.sessions() as session:
-        foreign = await session.scalar(
-            select(func.count()).select_from(User).where(~User.email.like(f"%@{DEMO_DOMAIN}"))
-        )
-    if foreign:
-        raise ForeignDatabase
-    settings = get_settings()
-    clock = SystemClock()
-    calendar = LocalCalendar(settings.schedule_timezone)
-    async with db.sessions() as session:
-        uow = SqlAlchemyUnitOfWork(session)
-        users = UserRepository(session)
-        slots = SlotRepository(session)
-        status = StatusChanger(StatusHistoryRepository(session))
-        audit = AuditService(AuditLogRepository(session))
-        accounts = AccountCreator(users, CachedHasher(Argon2PasswordHasher()), uow)
-        seeder = DemoSeeder(
-            uow,
-            DemoReference(SportRepository(session), _catalog(session)),
-            DemoUsers(
-                accounts,
-                users,
-                DoctorProfileRepository(session),
-                CoachProfileRepository(session),
-                StaffProfileRepository(session),
-                AthleteProfileRepository(session),
-                ConsentRepository(session),
-                clock,
-                calendar,
-                password,
-            ),
-            DemoSlots(uow, slots, status, audit, clock, calendar),
-            DemoAppointments(uow, slots, AppointmentRepository(session), status, audit, clock, calendar, settings),
-        )
-        return await seeder.seed()
+        if await _has_foreign_users(session):
+            raise ForeignDatabase
+    return await _play_demo(db.sessions, password)
 
 
 async def seed_demo(db: Database, password: str = DEMO_PASSWORD) -> list[DemoLogin]:
     return (await seed_demo_full(db, password)).logins
+
+
+async def reset_demo(db: Database, password: str = DEMO_PASSWORD, *, including_foreign: bool = False) -> DemoResult:
+    """Erases every data table and seeds again in one transaction: a failure leaves the database as it was."""
+    async with db.engine.connect() as connection, connection.begin():
+        if not including_foreign and await _has_foreign_users(connection):
+            raise ForeignDatabase
+        users = await connection.scalar(select(func.count()).select_from(User))
+        demo_admin = select(User.id).where(User.email == DEMO_EMAILS[Role.ADMIN], User.role == Role.ADMIN)
+        if users and await connection.scalar(demo_admin) is None:
+            raise UnknownDatabase
+        tables = ", ".join(table.name for table in Base.metadata.sorted_tables)
+        await connection.execute(text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
+        sessions = async_sessionmaker(connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
+        return await _play_demo(sessions, password)
 
 
 def _cmd_create_admin(args: argparse.Namespace) -> int:
@@ -206,11 +206,26 @@ def _cmd_seed_demo(args: argparse.Namespace) -> int:
     except ValueError as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
+    if args.reset:
+        action = partial(reset_demo, password=password, including_foreign=args.including_foreign)
+    else:
+        action = partial(seed_demo_full, password=password)
     try:
-        result = asyncio.run(run_with_database(lambda db: seed_demo_full(db, password)))
+        result = asyncio.run(run_with_database(action))
     except ForeignDatabase:
+        refusal = (
+            "ничего не удалено; чтобы стереть и их данные, добавьте --including-foreign"
+            if args.reset
+            else "демо-данные не создаются"
+        )
         print(
-            f"Error: в БД есть пользователи не на @{DEMO_DOMAIN}, похоже на боевую БД: демо-данные не создаются.",
+            f"Error: в БД есть пользователи не на @{DEMO_DOMAIN}, похоже на боевую БД: {refusal}.",
+            file=sys.stderr,
+        )
+        return 1
+    except UnknownDatabase:
+        print(
+            f"Error: БД не пустая и в ней нет демо-администратора {DEMO_EMAILS[Role.ADMIN]}: ничего не удалено.",
             file=sys.stderr,
         )
         return 1
@@ -220,13 +235,17 @@ def _cmd_seed_demo(args: argparse.Namespace) -> int:
 
 def _print_summary(result: DemoResult, *, custom_password: bool) -> None:
     print("Demo accounts (for local demos only):")
-    athletes = [login for login in result.logins if login.role is Role.ATHLETE]
-    shown_logins = [login for login in result.logins if login.role is not Role.ATHLETE] + athletes[:ATHLETES_SHOWN]
-    for login in shown_logins:
+    athletes = [login for login in result.logins if login.email.startswith("demo-athlete")]
+    staff = [login for login in result.logins if login.role is not Role.ATHLETE]
+    for login in staff + athletes[:ATHLETES_SHOWN]:
         shown = "(from DEMO_PASSWORD)" if custom_password else login.password  # only the public default is printed
         print(f"  {login.role.value:<13} {login.email:<34} {shown}  {'created' if login.created else 'exists'}")
     if len(athletes) > ATHLETES_SHOWN:
         print(f"  ... и ещё {len(athletes) - ATHLETES_SHOWN} спортсменов (demo-athlete-N@example.com)")
+    print(
+        f"  Пул для показа: demo-show-L-NN@{DEMO_DOMAIN} (L={SHOW_LAPTOPS[0]}..{SHOW_LAPTOPS[-1]}, "
+        f"NN=01..{SHOW_PER_LAPTOP}), тренеры demo-show-coach-L@{DEMO_DOMAIN}"
+    )
     by_role = Counter(login.role.value for login in result.logins)
     created = sum(login.created for login in result.logins)
     print(f"Created now: users {created}, slots {result.slots_created}, appointments {_appts(result)}")
@@ -252,6 +271,10 @@ def main(argv: list[str] | None = None) -> int:
     reference.set_defaults(handler=_cmd_seed_reference)
     seed = sub.add_parser("seed-demo", help="idempotently create demo users, slots and appointments")
     seed.add_argument("--force", action="store_true", help="allow running with DEBUG=false (local stands only)")
+    seed.add_argument("--reset", action="store_true", help="erase all data first and seed the initial state")
+    seed.add_argument(
+        "--including-foreign", action="store_true", help="with --reset: also erase users outside @example.com"
+    )
     seed.set_defaults(handler=_cmd_seed_demo)
     args = parser.parse_args(argv)
     return args.handler(args)

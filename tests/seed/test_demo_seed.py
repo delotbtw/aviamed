@@ -25,6 +25,8 @@ TABLES = (
 MSK = "Europe/Moscow"
 MSK_DAY = f"(s.start_at AT TIME ZONE '{MSK}')::date"
 TODAY = f"(now() AT TIME ZONE '{MSK}')::date"
+ATHLETES = 32  # 12 story athletes and 20 of the show pool
+ALL_USERS = 51
 
 
 async def counts(sql) -> dict[str, int]:
@@ -39,34 +41,42 @@ async def test_D1_users_per_role_minimums(seeded, sql):
     assert {r["role"]: r["n"] for r in rows} == {
         Role.ADMIN.value: 1,
         Role.REGISTRAR.value: 2,
-        Role.DOCTOR.value: 8,
+        Role.DOCTOR.value: 9,
         Role.SPORTS_DOCTOR.value: 1,
         Role.DIRECTOR.value: 1,
-        Role.COACH.value: 3,
-        Role.ATHLETE.value: 40,
+        Role.COACH.value: 5,
+        Role.ATHLETE.value: ATHLETES,
     }
 
 
 async def test_D1_doctors_cover_the_specialties_and_exactly_one_sports_doctor(seeded, sql):
     docs = await sql("SELECT d.specialty_id, u.role FROM doctor_profiles d JOIN users u ON u.id = d.user_id")
-    assert len(docs) == 9
-    assert len({d["specialty_id"] for d in docs}) == 8  # two therapists
+    assert len(docs) == 10
+    assert len({d["specialty_id"] for d in docs}) == 8  # two therapists, two for functional diagnostics
     [sports_doctor] = [d for d in docs if d["role"] == Role.SPORTS_DOCTOR.value]
     [spec] = await sql("SELECT name FROM specialties WHERE id = :i", i=sports_doctor["specialty_id"])
     assert spec["name"] == "Спортивная медицина"
 
 
-async def test_D1_athletes_have_profile_coach_sport_and_consent_and_coaches_are_balanced(seeded, sql):
+async def test_D1_athletes_have_profile_coach_sport_and_consent(seeded, sql):
     athletes = await sql(
-        "SELECT u.id, a.coach_id, a.sport_id FROM users u LEFT JOIN athlete_profiles a ON a.user_id = u.id "
+        "SELECT u.id, u.email, c.email AS coach, a.sport_id FROM users u "
+        "LEFT JOIN athlete_profiles a ON a.user_id = u.id LEFT JOIN users c ON c.id = a.coach_id "
         "WHERE u.role = 'athlete'"
     )
-    assert len(athletes) == 40
-    coach_ids = {r["id"] for r in await sql("SELECT id FROM users WHERE role = 'coach'")}
-    assert all(a["coach_id"] in coach_ids and a["sport_id"] is not None for a in athletes)
-    per_coach = Counter(a["coach_id"] for a in athletes)
-    assert set(per_coach) == coach_ids
-    assert max(per_coach.values()) - min(per_coach.values()) <= 2  # "поровну ±1"
+    assert len(athletes) == ATHLETES
+    assert all(a["coach"] and a["sport_id"] is not None for a in athletes)
+    teams: dict[str, set[str]] = {}
+    for a in athletes:
+        teams.setdefault(a["coach"], set()).add(a["email"])
+    story = ["demo-athlete@example.com"] + [f"demo-athlete-{n}@example.com" for n in range(2, 13)]
+    assert teams == {
+        "demo-coach@example.com": set(story[:8]),
+        "demo-coach-2@example.com": set(story[8:10]),
+        "demo-coach-3@example.com": set(story[10:]),
+        "demo-show-coach-1@example.com": {f"demo-show-1-{n:02d}@example.com" for n in range(1, 11)},
+        "demo-show-coach-2@example.com": {f"demo-show-2-{n:02d}@example.com" for n in range(1, 11)},
+    }
     consents = await sql(
         "SELECT user_id, paper_number FROM consents WHERE user_id = ANY(:ids)", ids=[a["id"] for a in athletes]
     )
@@ -85,10 +95,10 @@ async def test_D1_reference_data_is_seeded(seeded, sql):
 async def test_D1_emails_follow_the_naming_scheme(seeded, sql):
     rows = await sql("SELECT email, role FROM users")
     emails = {r["email"] for r in rows}
-    for role, n in (("admin", 1), ("registrar", 2), ("coach", 3), ("athlete", 40)):
+    for role, n in (("admin", 1), ("registrar", 2), ("coach", 3), ("athlete", 12)):
         expected = {f"demo-{role}@example.com"} | {f"demo-{role}-{i}@example.com" for i in range(2, n + 1)}
         assert expected <= emails, role
-    assert {f"demo-doctor-{i}@example.com" for i in range(2, 10)} <= emails
+    assert {f"demo-doctor-{i}@example.com" for i in range(2, 11)} <= emails
     assert {"demo-director@example.com", "demo-sports-doctor@example.com"} <= emails
     assert "demo-doctor@example.com" not in emails
     assert all(r["email"].startswith("demo-") and r["email"].endswith("@example.com") for r in rows)
@@ -106,23 +116,43 @@ async def test_D2_every_doctor_has_past_future_and_closed_future_slots(seeded, s
             FROM doctor_profiles d JOIN users u ON u.id = d.user_id AND u.role = 'doctor'
             LEFT JOIN slots s ON s.doctor_id = d.user_id GROUP BY d.user_id"""  # noqa: S608
     )
-    assert len(rows) == 8
+    assert len(rows) == 9
     assert await sql("SELECT 1 FROM slots s JOIN users u ON u.id = s.doctor_id WHERE u.role <> 'doctor'") == []
     for r in rows:
         assert r["past"] >= 14 * 12 and r["future"] >= 14 * 12, r  # 6 hours of 30-minute slots per day
         assert r["closed_future"] > 0, r
 
 
-async def test_D2_slot_grid_is_30_minutes_inside_moscow_working_windows(seeded, sql):
+async def test_D2_slot_grid_is_30_minutes_with_long_hours_today_and_tomorrow(seeded, sql):
     rows = await sql(
-        f"""SELECT DISTINCT to_char(s.start_at AT TIME ZONE '{MSK}', 'HH24:MI') AS t,
-               (s.end_at - s.start_at) AS length
-            FROM slots s"""
+        f"""SELECT sp.name AS specialty, {MSK_DAY} - {TODAY} AS day,
+               to_char(s.start_at AT TIME ZONE '{MSK}', 'HH24:MI') AS t, s.end_at - s.start_at AS length, s.status
+            FROM slots s JOIN doctor_profiles d ON d.user_id = s.doctor_id
+            JOIN specialties sp ON sp.id = d.specialty_id"""  # noqa: S608
     )
-    starts = {r["t"] for r in rows}
-    expected = {f"{h:02d}:{m:02d}" for h in (9, 10, 11, 14, 15, 16) for m in (0, 30)}
-    assert starts == expected
+    usual = {f"{h:02d}:{m:02d}" for h in (9, 10, 11, 14, 15, 16) for m in (0, 30)}
+    long = {f"{h:02d}:{m:02d}" for h in range(8, 20) for m in (0, 30)}
+    short_route = {"Терапия", "Кардиология", "Функциональная диагностика", "Лабораторная диагностика"}
     assert {r["length"].total_seconds() for r in rows} == {1800}
+    assert {r["t"] for r in rows if r["day"] not in (0, 1)} == usual
+    for specialty in {r["specialty"] for r in rows}:
+        for day in (0, 1):
+            starts = {r["t"] for r in rows if r["specialty"] == specialty and r["day"] == day}
+            assert starts == (long if specialty in short_route else usual), (specialty, day)
+    assert not [r for r in rows if r["day"] in (0, 1) and r["status"] == "closed"]
+
+
+async def test_D2_one_cardiologist_and_room_for_the_whole_show_pool_tomorrow(seeded, sql):
+    doctors = await sql(
+        "SELECT u.email FROM users u JOIN doctor_profiles d ON d.user_id = u.id "
+        "JOIN specialties sp ON sp.id = d.specialty_id WHERE sp.name = 'Кардиология'"
+    )
+    assert [d["email"] for d in doctors] == ["demo-doctor-5@example.com"]
+    [free] = await sql(
+        f"""SELECT count(*) AS n FROM slots s JOIN users u ON u.id = s.doctor_id
+            WHERE u.email = 'demo-doctor-5@example.com' AND s.status = 'free' AND {MSK_DAY} = {TODAY} + 1"""  # noqa: S608
+    )
+    assert free["n"] >= 20
 
 
 async def test_D2_no_duplicate_slot_per_doctor_and_start(seeded, sql):
@@ -138,13 +168,13 @@ async def test_D2_appointment_minimums_by_status_and_period(seeded, sql):
     )
     got = {(r["per"], r["st"]): r["n"] for r in rows}
     minimums = {
-        ("past", "done"): 8,
-        ("past", "no_show"): 4,
-        ("past", "cancelled"): 4,
+        ("past", "done"): 100,
+        ("past", "no_show"): 1,
+        ("past", "cancelled"): 1,
         ("today", "arrived"): 2,
-        ("today", "booked"): 2,
-        ("future", "booked"): 15,
-        ("future", "cancelled"): 3,
+        ("today", "booked"): 4,
+        ("future", "booked"): 8,
+        ("future", "cancelled"): 1,
     }
     short = {k: (got.get(k, 0), need) for k, need in minimums.items() if got.get(k, 0) < need}
     assert short == {}, f"(have, need): {short}"
@@ -290,7 +320,7 @@ async def test_D5_cli_with_force_succeeds_and_prints_logins_by_role(db_engine, c
     assert result.returncode == 0, result.stderr
     for role in Role:
         assert DEMO_EMAILS[role] in result.stdout
-    assert (await counts(sql))["users"] == 56
+    assert (await counts(sql))["users"] == ALL_USERS
     assert DEMO_PASSWORD in result.stdout  # the public default is shown
 
 
@@ -301,14 +331,16 @@ async def test_D5_cli_output_lists_first_three_athletes_only(db_engine, clean_db
     for n in (2, 3):
         assert f"demo-athlete-{n}@example.com" in result.stdout
     assert "demo-athlete-4@example.com" not in result.stdout
-    assert "37" in result.stdout  # "…и ещё 37"
+    assert "ещё 9" in result.stdout
+    assert "demo-show-L-NN@example.com" in result.stdout
+    assert "demo-show-1-01@example.com" not in result.stdout
 
 
 async def test_D5_cli_runs_with_debug_true_without_force(db_engine, clean_db, sql, cli):
     result = await cli("seed-demo", env={"DEBUG": "true"})
 
     assert result.returncode == 0, result.stderr
-    assert (await counts(sql))["users"] == 56
+    assert (await counts(sql))["users"] == ALL_USERS
 
 
 async def test_D5_custom_demo_password_is_never_printed(db_engine, clean_db, cli):
@@ -343,7 +375,7 @@ async def test_D6_first_demo_user_of_each_role_logs_in(seeded, client, role):
 
 async def test_D6_all_demo_users_share_the_password_hash_policy(seeded, sql):
     rows = await sql("SELECT password_hash, is_active FROM users")
-    assert len(rows) == 56
+    assert len(rows) == ALL_USERS
     assert all(r["is_active"] and r["password_hash"].startswith("$argon2") for r in rows)
 
 
@@ -363,7 +395,7 @@ def make(*args: str, dry: bool = True, **env: str) -> subprocess.CompletedProces
 
 
 @needs_make
-@pytest.mark.parametrize("target", ["seed-demo", "seed"])
+@pytest.mark.parametrize("target", ["seed-demo", "seed", "demo-reset"])
 def test_D7_make_refuses_without_confirm_local(target):
     # `make -n` never runs the recipe's guard (`test ...`), so the refusal is checked on a real run: it must stop
     # before docker is reached (a missing target also gives a non-zero code, hence the explicit message check).
@@ -379,3 +411,17 @@ def test_D7_make_with_confirm_local_runs_the_cli_with_force(target):
     result = make(target, CONFIRM="local")
     assert result.returncode == 0, result.stderr
     assert "app.cli seed-demo --force" in result.stdout
+
+
+@needs_make
+def test_D7_make_demo_reset_dumps_the_database_before_the_reset():
+    result = make("demo-reset", CONFIRM="local")
+    assert result.returncode == 0, result.stderr
+    assert 0 <= result.stdout.find("pg_dump") < result.stdout.find("app.cli seed-demo --force --reset")
+
+
+@needs_make
+def test_D7_make_deploy_reset_runs_the_server_script():
+    result = make("deploy-reset-demo")
+    assert result.returncode == 0, result.stderr
+    assert "/opt/aviamed/deploy/reset-demo.sh" in result.stdout

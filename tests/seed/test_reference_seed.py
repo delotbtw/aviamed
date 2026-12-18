@@ -99,7 +99,7 @@ async def test_demo_seed_over_the_previous_staff_adds_only_what_is_missing(seede
 
     logins = await run_seed()
 
-    assert sum(login.created for login in logins) == 3
+    assert sum(login.created for login in logins) == 4
     assert await sql("SELECT id, email, password_hash FROM users ORDER BY id LIMIT :n", n=len(accounts)) == accounts
     without_future_slots = await sql(
         "SELECT u.id FROM users u WHERE u.role = 'doctor' AND NOT EXISTS ("

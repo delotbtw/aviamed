@@ -1,8 +1,7 @@
 """Fixes after the security audit and review (S1, S4, S5, S6, R1, R4, R5)."""
 
-import random
 from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import MagicMock
 
 import pytest
 from pydantic import ValidationError
@@ -17,8 +16,8 @@ from app.core.rbac import Role
 from app.models.user import User
 from app.schedule.queries import ScheduleQueryService
 from app.schedule.schemas import ManagedSlotsQuery
-from app.seed import DemoUsers
-from app.seed_schedule import DemoAppointments
+from app.seed_journey import card_update, first_free
+from app.seed_story import story_athletes
 from tests.schedule.support import HX, ORIGIN_EVIL, at, row
 
 STRONG_KEY = "k" * 32
@@ -137,27 +136,15 @@ async def test_R4_managed_slots_are_refused_to_roles_without_slot_view(role):
 # --------------------------------------------------------------------------- R5
 
 
-async def test_R5_consent_date_follows_the_moscow_calendar():
-    clock = MagicMock()
-    clock.now.return_value = datetime(2026, 10, 31, 22, 30, tzinfo=UTC)  # already 1 November in Moscow
-    consents = MagicMock(add=AsyncMock())
-    users = DemoUsers(
-        MagicMock(create=AsyncMock(return_value=User(id=5))),
-        MagicMock(get_by_email=AsyncMock(return_value=None)),
-        MagicMock(),
-        MagicMock(),
-        MagicMock(),
-        MagicMock(add=AsyncMock()),
-        consents,
-        clock,
-        LocalCalendar("Europe/Moscow"),
-    )
+def test_R5_consent_date_follows_the_moscow_calendar():
+    moment = datetime(2026, 10, 31, 22, 30, tzinfo=UTC)  # already 1 November in Moscow
+    athlete = story_athletes(date(2026, 10, 31))[0]
 
-    await users._athlete(MagicMock(), 0, coach_id=1, sport_id=1)
+    changes = card_update(athlete, LocalCalendar("Europe/Moscow"), moment)
 
-    assert consents.add.call_args.args[0].signed_at == date(2026, 11, 1)
+    assert changes.consent_signed_at == date(2026, 11, 1)
 
 
 def test_R5_pick_reports_a_lack_of_slots_clearly():
     with pytest.raises(RuntimeError, match="free slots"):
-        DemoAppointments._pick(random.Random(1), [], 3)
+        first_free([], datetime(2026, 11, 1, tzinfo=UTC))

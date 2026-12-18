@@ -49,15 +49,6 @@ class SlotRepository(BaseRepository[Slot]):
         )
         return list(await self.session.scalars(stmt))
 
-    async def free_between(self, start_at: datetime, end_at: datetime) -> list[Slot]:
-        """Free slots of all doctors starting in [start_at, end_at), chronologically (demo seed)."""
-        stmt = (
-            select(Slot)
-            .where(Slot.status == SlotStatus.FREE, Slot.start_at >= start_at, Slot.start_at < end_at)
-            .order_by(Slot.start_at, Slot.doctor_id, Slot.id)
-        )
-        return list(await self.session.scalars(stmt))
-
     async def add_many(self, slots: list[Slot]) -> list[Slot]:
         """Insert the slots; the exclusion constraint has the last word on overlaps (SlotOverlap). Caller rolls back."""
         self.session.add_all(slots)

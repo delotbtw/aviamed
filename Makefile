@@ -1,4 +1,4 @@
-.PHONY: help env build up down restart logs ps migrate admin seed seed-demo shell-db test test-db test-db-stop lint fmt reset deploy-update deploy-backup deploy-rollback
+.PHONY: help env build up down restart logs ps migrate admin seed seed-demo demo-reset shell-db test test-db test-db-stop lint fmt reset deploy-update deploy-backup deploy-rollback deploy-reset-demo
 
 ADMIN_EMAIL ?= admin@example.com
 SERVER ?= root@5.129.197.92
@@ -65,6 +65,17 @@ seed-demo:  ## Демо-данные (только локальный стенд
 
 seed: seed-demo  ## Алиас для seed-demo
 
+# A dump that failed stays as *.part and is not reported as a copy.
+demo-reset:  ## Вернуть демо-данные к исходным, всё остальное стирается (локальный стенд!): make demo-reset CONFIRM=local
+	@test "$(CONFIRM)" = "local" || { echo "Стирает все данные базы. Только для локального стенда: make demo-reset CONFIRM=local"; exit 1; }
+	@mkdir -p backups && chmod 700 backups
+	@umask 077; file=backups/aviamed-$$(date +%Y%m%d-%H%M%S).dump; \
+		docker compose exec -T postgres sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Fc' > "$$file.part" \
+			&& test -s "$$file.part" && mv "$$file.part" "$$file" \
+			|| { echo "Копия базы не снята, сброс отменён"; exit 1; }; \
+		echo "Копия базы: $$file"
+	docker compose exec -e ALLOW_DEMO_SEED=1 -e DEMO_PASSWORD app python -m app.cli seed-demo --force --reset
+
 shell-db:  ## psql в базе
 	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" "$$POSTGRES_DB"'
 
@@ -95,3 +106,6 @@ deploy-backup:  ## С машины владельца: копия базы на 
 
 deploy-rollback:  ## С машины владельца: вернуть версию и базу до последнего обновления
 	ssh -t $(SERVER) /opt/aviamed/deploy/rollback.sh
+
+deploy-reset-demo:  ## С машины владельца: вернуть демо-данные на сервере к исходным
+	ssh -t $(SERVER) /opt/aviamed/deploy/reset-demo.sh

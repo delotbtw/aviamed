@@ -20,3 +20,6 @@ wheels/
 materials/
 requirements-frozen.txt
 CLAUDE.md
+
+# Local database dumps
+backups/
