@@ -1,0 +1,4 @@
+.venv/
+.recording/
+db-snapshot.json
+*.mp4

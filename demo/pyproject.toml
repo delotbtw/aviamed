@@ -1,0 +1,10 @@
+[project]
+name = "aviamed-demo"
+version = "1.0.0"
+description = "Живой показ АвиаМед в браузере"
+requires-python = ">=3.12"
+dependencies = [
+    "pillow>=11",
+    "playwright>=1.55",
+    "pypdfium2>=4.30",
+]
