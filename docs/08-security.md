@@ -65,9 +65,11 @@
   - `athlete_profiles.birth_date`, `health_group`, `lab_code`;
   - `coach_roster.birth_date`;
   - `consents.representative_name`;
-  - `examinations.result`, `examinations.findings`;
+  - `examinations.result`, `findings`, `indicators`, `lab_code`;
   - `stress_tests`: `hr_rest`, `hr_peak`, `hr_rec_1m`, `hr_rec_3m`, `bp_before`, `bp_after`, `spo2_min`, `power_w`, `duration_s`, `pwc170`, `borg_score`, `ecg_note`, `vo2max`;
-  - `conclusions.restrictions_term`, `conclusions.restrictions`.
+  - `conclusions.restrictions_term`, `conclusions.restrictions`;
+  - `health_certificates.health_group`, `physical_group`, `return_comment`;
+  - `certificate_journal` и `admission_journal`: `birth_date`, `health_group`, `physical_group`, `note`.
 - **Ограничение SQL:** по зашифрованным колонкам допустимы только `IS NULL` и `IS NOT NULL`. Поиск, сортировка и сравнение по ним невозможны из-за случайного nonce.
 - **Открытые колонки и почему:**
   - ФИО, e-mail, пол, факультет, группа, курс, филиал, спорт, этап подготовки, реестровый номер — нужны для списков, фильтров и входа; сами по себе не содержат сведений о здоровье. Защита — доступ по ролям, шифрование диска и резервных копий;

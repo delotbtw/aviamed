@@ -61,7 +61,7 @@
 |---|---|
 | sports | id, название |
 | specialties | id, название |
-| exam_types | id, code, название, specialty_id (может быть пустым), вид (приём / лаборатория / функциональная диагностика / нагрузочный тест), result_template (поля формы результата: key, label, unit, kind, required, min, max; JSONB) |
+| exam_types | id, code, название, specialty_id (может быть пустым), вид (приём / лаборатория / функциональная диагностика / нагрузочный тест), result_template (поля формы результата: key, label, unit, kind, required, min, max, options для выбора из списка; JSONB) |
 | exam_programs | id, code (base / umo / short), название, срок действия в месяцах |
 | exam_program_items | program_id, exam_type_id, is_required, position (порядок шага) |
 
@@ -120,7 +120,7 @@
 **conclusions** (1:1 с medical_cases)
 | Поле | Описание |
 |---|---|
-| number | Реестровый номер медицинского заключения, уникален |
+| number | Номер медицинского заключения, уникален; FK health_certificates.number |
 | case_id | Уникальный, FK |
 | doctor_id | Кто выдал (врач по спортивной медицине); должность берётся из его профиля |
 | decision | допущен / допущен с ограничениями / не допущен |
@@ -179,7 +179,7 @@
 
 - Перечисления (роль, статусы, решение) оформляем типом Enum и проверкой на уровне БД.
 - Внешние ключи с явным поведением при удалении; пользователей не удаляем физически, а деактивируем.
-- Один активный (не завершённый, не отменённый и не истёкший) дело на спортсмена по одной программе.
+- Одно активное (не завершённое, не отменённое и не истёкшее) дело на спортсмена по одной программе.
 - Одно заключение на дело.
 - Одна текущая попытка на шаг дела; одна активная запись (`booked` или `arrived`) на шаг дела.
 - Зашифрованные поля не участвуют в поиске и сортировке. Для поиска по ФИО с датой рождения и по лабораторному коду используются отпечатки (`identity_hash`, `lab_code_hash`).
@@ -189,3 +189,24 @@
 ## 8. Миграции
 
 Версионирование схемы через Alembic. Любое изменение схемы — только через миграцию.
+
+## 9. 14 сущностей и таблицы БД
+
+| № | Сущность | Таблицы и поля |
+|---|---|---|
+| 1 | Карточка спортсмена | `users` (ФИО, `phone`), `athlete_profiles` (`birth_date`, `course`, `faculty` — институт, `study_group`, `sport_id`, `branch` — филиал, `coach_id`, `lab_code`, `lab_code_hash`, `approval_status`) |
+| 2 | Группа и список тренера | `coach_roster`; секция — `coach_profiles.sport_id` |
+| 3 | Анкета и согласия | `athlete_profiles` и `consents` (`accepted_at`, `text_version`, `paper_number`, `signed_at`, `representative_name`) |
+| 4 | Справочник специальностей и исследований | `specialties`, `exam_types` (`result_template`), `exam_programs`, `exam_program_items` |
+| 5 | Окно приёма и запись | `slots`, `appointments` (`exam_type_id`, `case_id`) |
+| 6 | Заключение врача | `examinations` (`result`, `findings`, `indicators`, `attempt`, `performed_at`) |
+| 7 | Результат обследования | `examinations` вида lab (`lab_code`, `indicators`), `stress_tests` |
+| 8 | Справка 086/у | `health_certificates` |
+| 9 | Решение о допуске | `conclusions` |
+| 10 | Журнал учёта справок | `certificate_journal` |
+| 11 | Журнал спортивных допусков | `admission_journal` |
+| 12 | Групповой лист допуска | отдельной таблицы нет: выборка из `athlete_profiles` и `conclusions` |
+| 13 | Пользователь и роль | `users` (`email`, `password_hash`, `role`) |
+| 14 | Журнал действий | `audit_log`; переходы статусов — `status_history` |
+
+Маршрут хранится в `medical_cases` (дело) и `examinations` (шаги). Учётный номер един: `health_certificates.number`, он же `conclusions.number` и номер в обоих журналах.
