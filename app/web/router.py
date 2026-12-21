@@ -232,6 +232,8 @@ async def password_submit(request: Request, user: PageUser, auth: AuthServiceDep
     code = status.HTTP_422_UNPROCESSABLE_CONTENT
     if payload.get("new_password", "") != payload.get("new_password_repeat", ""):
         errors["new_password_repeat"] = "Пароли не совпадают"
+        if problem := messages.password_problem(payload.get("new_password", ""), user.email):
+            errors["new_password"] = problem
     else:
         try:
             data = ChangePasswordRequest(

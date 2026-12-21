@@ -1,8 +1,8 @@
 {% from "macros.html" import alert %}
 
-{% macro fact(label, value, unit=none) %}
+{% macro fact(label, value, unit=none, wide=false) %}
   {% if value is not none and value != "" %}
-    <div><dt>{{ label }}</dt><dd>{{ ("Да" if value else "Нет") if value is boolean else value }}{% if unit %} {{ unit }}{% endif %}</dd></div>
+    <div{% if wide %} class="facts__wide"{% endif %}><dt>{{ label }}</dt><dd>{{ ("Да" if value else "Нет") if value is boolean else value }}{% if unit %} {{ unit }}{% endif %}</dd></div>
   {% endif %}
 {% endmacro %}
 
@@ -15,8 +15,8 @@
       <div><dt>Статус</dt><dd><span class="tag tag--accent">{{ case_labels[card.status] }}</span></dd></div>
       {{ fact("Открыто", card.opened_at|local_date) }}
       {% if card.closed_at %}{{ fact("Закрыто", card.closed_at|local_date) }}{% endif %}
-      {% if card.valid_until %}{{ fact("Действует до", card.valid_until|page_date) }}{% endif %}
-      {% if card.certificate_status %}{{ fact("Справка 086/у", {"awaiting": "на согласовании", "approved": "согласована", "returned": "возвращена"}[card.certificate_status]) }}{% endif %}
+      {% if card.valid_until and not hide_valid_until %}{{ fact("Действует до", card.valid_until|page_date) }}{% endif %}
+      {% if card.certificate_status and card.certificate_status != "awaiting" %}{{ fact("Справка 086/у", {"approved": "согласована", "returned": "возвращена"}[card.certificate_status]) }}{% endif %}
       {{ fact("Номер", card.certificate_number) }}
     </dl>
     {% if card.return_comment %}
@@ -49,16 +49,14 @@
       {% for item in step.attempts %}
         <article class="attempt" data-attempt="{{ item.attempt }}">
           <h3 class="attempt__title">Попытка {{ item.attempt }}{% if item.performed_at %}, {{ item.performed_at|local_date }}{% endif %}</h3>
-          <p>
-            <span class="tag{{ {'done': ' tag--ok', 'additional': ' tag--extra'}.get(item.status, '') }}">{{ step_labels[item.status] }}</span>
-            {% if not item.is_current %}<span class="tag">прежняя</span>{% endif %}
-          </p>
+          <p class="visually-hidden">{{ step_labels[item.status] }}</p>
+          {% if not item.is_current %}<p><span class="tag">прежняя</span></p>{% endif %}
           {% if card.results_visible %}
             {% set stress = item.stress_test %}
             {% if item.result or item.findings or item.indicators or stress %}
               <dl class="facts">
                 {% if item.result %}{{ fact("Результат", result_labels[item.result]) }}{% endif %}
-                {% for i in item.indicators %}{{ fact(i.label, i.value, i.unit) }}{% endfor %}
+                {% for i in item.indicators %}{{ fact(i.label|replace("Частота сердечных сокращений", "ЧСС"), i.value, i.unit) }}{% endfor %}
                 {% if stress %}
                   {{ fact("Протокол", protocol_labels[stress.protocol]) }}
                   {{ fact("ЧСС покоя", stress.hr_rest) }}
@@ -75,7 +73,7 @@
                   {{ fact("МПК (VO2max)", stress.vo2max, "мл/кг/мин") }}
                   {{ fact("ЭКГ", stress.ecg_note) }}
                 {% endif %}
-                {{ fact("Заключение", item.findings) }}
+                {{ fact("Заключение", item.findings, wide=true) }}
               </dl>
             {% endif %}
           {% endif %}

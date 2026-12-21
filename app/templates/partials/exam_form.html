@@ -8,7 +8,7 @@
         <div class="form-grid">
           {% for f in form.fields %}
             {% set name = "ind_" ~ f.key %}
-            {% set label = f.label ~ (", " ~ f.unit if f.unit else "") %}
+            {% set label = f.label|replace("Частота сердечных сокращений", "ЧСС") ~ (", " ~ f.unit if f.unit else "") %}
             {% if f.kind == "choice" %}
               {% set options = [] %}
               {% for o in f.options %}{% set _ = options.append((o, o)) %}{% endfor %}

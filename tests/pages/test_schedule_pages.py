@@ -116,7 +116,7 @@ async def test_T2_empty_result_says_so(client, clock, registrar, web_session):
 
     html = (await client.get(URL)).text
 
-    assert "Нет информации о доступных слотах" in element(html, "div", "slots-results")
+    assert "Свободных слотов нет" in element(html, "div", "slots-results")
 
 
 async def test_T2_show_more_loads_the_next_fifty(client, clock, registrar, doctor, make_slot, web_session, sql):

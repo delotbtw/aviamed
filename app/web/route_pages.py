@@ -38,12 +38,12 @@ TIMES_LIMIT = 200  # start times per answer (the API maximum)
 STEP_LABELS = {
     ExamStatus.PENDING: "не пройдено",
     ExamStatus.DONE: "пройдено",
-    ExamStatus.ADDITIONAL: "требует дополнительного обследования",
+    ExamStatus.ADDITIONAL: "доп. обследование",
 }
 CASE_LABELS = {
     CaseStatus.REGISTERED: "Открыт",
     CaseStatus.IN_PROGRESS: "Идёт обследование",
-    CaseStatus.AWAITING_APPROVAL: "Ожидает утверждения",
+    CaseStatus.AWAITING_APPROVAL: "На согласовании у директора",
     CaseStatus.AWAITING_CONCLUSION: "Ожидает заключения",
     CaseStatus.COMPLETED: "Завершён",
     CaseStatus.CANCELLED: "Отменён",

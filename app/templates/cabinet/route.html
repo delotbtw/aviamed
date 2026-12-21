@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, section_title, alert %}
+{% from "macros.html" import page_head, section_title, alert, chevron %}
 {% block title %}{{ section_title(user, "/cabinet/route") }}, АвиаМед{% endblock %}
 
 {# The mark differs by shape, not only by colour: dashed circle, filled circle with a tick, triangle. #}
@@ -29,18 +29,15 @@
       <div class="athlete__head">
         <h2 id="route-title" class="sheet__title">{{ route.program_name }}</h2>
         <span class="tag tag--accent">{{ case_labels[route.status] }}</span>
-        <a class="btn btn--sm" href="/cabinet/cases/{{ route.case_id }}">Карточка обследования</a>
       </div>
       {% if conclusion %}
-        <p><span class="tag{{ {'admitted': ' tag--ok', 'admitted_restricted': ' tag--extra', 'not_admitted': ' tag--no'}[conclusion.decision] }}">{{ decision_labels[conclusion.decision] }}</span>
+        <p class="verdict"><span class="tag{{ {'admitted': ' tag--ok', 'admitted_restricted': ' tag--extra', 'not_admitted': ' tag--no'}[conclusion.decision] }}">{{ decision_labels[conclusion.decision] }}</span>
           {% if conclusion.valid_until %}{{ "срок истёк" if conclusion.expired else "до" }} {{ conclusion.valid_until|page_date }}{% endif %}</p>
         {% if conclusion.restrictions %}<p>Ограничения: {{ conclusion.restrictions }}{% if conclusion.restrictions_term %} ({{ conclusion.restrictions_term }}){% endif %}</p>{% endif %}
-      {% elif route.certificate_status %}
-        <p>Справка 086/у: {{ {"awaiting": "на согласовании у директора", "approved": "согласована, ждёт решения спортивного врача", "returned": "возвращена на дообследование"}[route.certificate_status] }}</p>
+      {% elif route.certificate_status and route.certificate_status != "awaiting" %}
+        <p>Справка 086/у: {{ {"approved": "согласована, ждёт решения спортивного врача", "returned": "возвращена на дообследование"}[route.certificate_status] }}</p>
       {% endif %}
-      {% if documents %}
-        <p class="row">{% for href, label in documents %}<a class="btn btn--sm" href="{{ href }}">{{ label }}</a>{% endfor %}</p>
-      {% endif %}
+      <p class="row"><a class="btn btn--sm" href="/cabinet/cases/{{ route.case_id }}">Карточка обследования{{ chevron() }}</a>{% for href, label in documents %}<a class="btn btn--sm" href="{{ href }}">{{ label }}</a>{% endfor %}</p>
       <ol class="route">
         {% for step in route.steps %}
           {% set state = {"done": "done", "additional": "extra"}.get(step.status, "todo") %}
@@ -48,7 +45,7 @@
             {{ step_mark(state) }}
             <div class="step__body">
               <h3>{{ step.name }}</h3>
-              <span class="tag{{ {'done': ' tag--ok', 'extra': ' tag--extra'}.get(state, '') }}">{{ step_labels[step.status] }}</span>
+              <span class="{{ 'tag tag--extra' if state == 'extra' else 'visually-hidden' }}">{{ step_labels[step.status] }}</span>
               {% if not step.is_required %}<span class="small">необязательное</span>{% endif %}
               {% if step.appointment %}
                 {% set a = step.appointment %}

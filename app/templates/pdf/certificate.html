@@ -14,9 +14,9 @@
       <tr><th scope="row">1. Фамилия, имя, отчество</th><td>{{ doc.full_name }}</td></tr>
       <tr><th scope="row">2. Пол</th><td>{{ doc.sex }}</td></tr>
       <tr><th scope="row">3. Дата рождения</th><td>{{ doc.birth_date|ru_date }}</td></tr>
-      <tr><th scope="row">4. Место регистрации</th><td></td></tr>
+      <tr><th scope="row">4. Место регистрации</th><td><div class="write"></div></td></tr>
       <tr><th scope="row">5. Место учёбы</th><td>МАИ{% if doc.faculty %}, {{ doc.faculty }}{% endif %}{% if doc.study_group %}, группа {{ doc.study_group }}{% endif %}</td></tr>
-      <tr><th scope="row">6. Перенесённые заболевания</th><td></td></tr>
+      <tr><th scope="row">6. Перенесённые заболевания</th><td><div class="write"></div></td></tr>
     </tbody>
   </table>
 

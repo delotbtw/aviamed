@@ -9,11 +9,24 @@
   <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="currentColor" d="M17 5h14v12h16l-8 14h-8v12H17V31H1l8-14h8z"/></svg>
 {%- endmacro %}
 
-{% macro page_head(title) %}
+{% macro chevron(back=false) -%}
+  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{ 'M10 3 6 8l4 5' if back else 'm6 3 4 5-4 5' }}"/></svg>
+{%- endmacro %}
+
+{% macro page_head(title, back_href=none, back_label=none) %}
   <header class="page-head">
+    {% if back_href %}<a class="back" href="{{ back_href }}">{{ chevron(true) }}{{ back_label }}</a>{% endif %}
     <h1>{{ title }}</h1>
   </header>
 {% endmacro %}
+
+{# The page text keeps the full name; CSS shows "Фамилия И. О." and pops the full one up. #}
+{% macro person(full) -%}
+  {%- set parts = (full or "").split() -%}
+  {%- if parts|length > 1 -%}
+    <span class="name" tabindex="0" data-full="{{ full }}" data-short="{{ parts[0] }}{% for part in parts[1:] %}&nbsp;{{ part[0] }}.{% endfor %}"><span class="name__full">{{ full }}</span></span>
+  {%- else %}{{ full or "" }}{% endif -%}
+{%- endmacro %}
 
 {# The page heading repeats the menu item of the viewer's role. #}
 {% macro section_title(user, href) -%}

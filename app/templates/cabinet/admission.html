@@ -3,8 +3,7 @@
 {% block title %}{{ card.athlete_name }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--form stack">
-    {{ page_head(card.athlete_name) }}
-    <p><a class="btn btn--quiet" href="/cabinet/admissions">К списку решений</a></p>
+    {{ page_head(card.athlete_name, "/cabinet/admissions", "К списку решений") }}
     {% if conclusion %}
       <section class="sheet" aria-label="Решение о допуске">
         <dl class="facts">
@@ -49,6 +48,7 @@
         </form>
       </section>
     {% endif %}
+    {% set hide_valid_until = conclusion and conclusion.valid_until %}
     {% include "partials/case_card.html" %}
   </div>
 {% endblock %}

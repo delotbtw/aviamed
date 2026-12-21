@@ -8,7 +8,6 @@
       {{ alert_icon("error") }}
       <div>
         <h1>Нет доступа</h1>
-        <p>У вас нет доступа к этой странице.</p>
       </div>
     </div>
     <a class="btn btn--primary btn--lg" href="{{ '/cabinet' if user else '/' }}">{{ 'Вернуться в кабинет' if user else 'На главную' }}</a>

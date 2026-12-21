@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head %}
+{% from "macros.html" import page_head, chevron %}
 {% block title %}{{ form.exam_name }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--form stack">
     {{ page_head(form.athlete_name) }}
     <section class="sheet" aria-label="Запись на приём">
       <dl class="facts">
-        <div><dt>Исследование</dt><dd>{{ form.exam_name }}</dd></div>
+        <div><dt>Осмотр</dt><dd>{{ form.exam_name }}</dd></div>
         <div><dt>Приём</dt><dd>{{ form.start_at|local_date }}, {{ form.start_at|local_time }}–{{ form.end_at|local_time }}</dd></div>
-        <div><dt>Запись</dt><dd>{{ appointment_labels[form.appointment_status] }}</dd></div>
-        <div><dt>Статус</dt><dd>{{ step_labels[form.step_status] }}</dd></div>
+        <div><dt>Запись</dt><dd><span class="tag{{ {'booked': ' tag--accent', 'arrived': ' tag--ok'}.get(form.appointment_status, '') }}">{{ appointment_labels[form.appointment_status] }}</span></dd></div>
+        <div><dt>Статус</dt><dd><span class="tag{{ {'done': ' tag--ok', 'additional': ' tag--extra'}.get(form.step_status, '') }}">{{ step_labels[form.step_status] }}</span></dd></div>
         <div><dt>Попытка</dt><dd>{{ form.attempt }}</dd></div>
       </dl>
-      <p><a class="btn btn--sm" href="/cabinet/cases/{{ form.case_id }}">Карточка обследования</a></p>
+      <p><a class="btn" href="/cabinet/cases/{{ form.case_id }}">Карточка обследования{{ chevron() }}</a></p>
     </section>
     <section class="sheet" aria-label="Результат">
       {% block result_form %}{% include "partials/exam_form.html" %}{% endblock %}

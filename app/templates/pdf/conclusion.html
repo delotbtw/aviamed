@@ -21,15 +21,15 @@
     </tbody>
   </table>
 
-  <p>По результатам медицинского осмотра: <strong>{{ "допущен" if doc.admitted else "не допущен" }}</strong></p>
+  <p>По результатам медицинского осмотра: <strong>{{ "допущен" if doc.admitted else "не допущен" }}{{ ", с ограничениями" if doc.admitted and doc.restricted }}</strong></p>
   <table>
     <tbody>
       {% for name, granted in doc.points %}
         <tr><th scope="row">{{ name }}</th><td>{{ "да" if granted else "нет" }}</td></tr>
       {% endfor %}
       <tr><th scope="row">Ограничения, в том числе физических нагрузок</th><td>{{ "да" if doc.restricted else "нет" }}</td></tr>
-      <tr><th scope="row">Срок ограничения</th><td>{{ doc.restrictions_term or "" }}</td></tr>
-      <tr><th scope="row">Описание ограничений</th><td>{{ doc.restrictions or "" }}</td></tr>
+      <tr><th scope="row">Срок ограничения</th><td>{{ doc.restrictions_term or "—" }}</td></tr>
+      <tr><th scope="row">Описание ограничений</th><td>{{ doc.restrictions or "—" }}</td></tr>
       <tr><th scope="row">Дата выдачи</th><td>{{ doc.issued_on|ru_date }}</td></tr>
       <tr><th scope="row">Действительно до</th><td>{{ doc.valid_until|ru_date }}</td></tr>
     </tbody>

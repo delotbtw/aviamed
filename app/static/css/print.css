@@ -17,3 +17,11 @@
   .document .ledger ~ p, .document__sign { break-before: avoid; }
   .document tr, .document__sign { break-inside: avoid; }
 }
+@media screen and (max-width: 40rem) { .document .ledger th { width: auto; } }
+.document p:has(> .document__blank) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 0.4em; }
+.document p > .document__blank { flex: 1 1 8rem; width: auto; }
+.document p > .document__blank + .document__blank { flex-basis: 100%; }
+@media print {
+  .document h2:first-of-type + p + .ledger th, .document h2:first-of-type + p + .ledger td { padding-block: 3.5mm; font-size: 11.5pt; }
+}
+.document td > .document__blank { display: block; width: 100%; }

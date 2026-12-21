@@ -13,6 +13,7 @@ from app.core.exceptions import (
     PermissionDenied,
     RateLimited,
 )
+from app.core.validators import check_password_policy
 from app.mai.provider import MaiUnavailable
 from app.mai.service import InvalidMaiCode, InvalidMaiState, InvalidMaiTicket
 from app.roster.service import ALREADY_LISTED
@@ -87,6 +88,17 @@ _TYPE_TEXTS = {
     "string_too_long": "Слишком длинное значение",
     "extra_forbidden": "Недопустимое поле",
 }
+
+
+def password_problem(password: str, email: str) -> str | None:
+    """Why the password breaks the policy; None when it fits or is not typed yet."""
+    if not password:
+        return None
+    try:
+        check_password_policy(password, email)
+    except ValueError as exc:
+        return next((ru for prefix, ru in _VALUE_ERROR_PREFIXES if str(exc).startswith(prefix)), None)
+    return None
 
 
 def domain_message(exc: DomainError) -> str:

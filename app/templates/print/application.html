@@ -14,6 +14,7 @@
   {% set stages = {"mass": "Массовый спорт", "training": "Тренировочный этап", "improvement": "Совершенствование мастерства", "higher_mastery": "Высшее мастерство"} %}
   <div class="workspace workspace--wide stack">
     {{ page_head("Анкета и согласие") }}
+    <div class="print-layout">
     <div class="row">
       <button type="button" class="btn btn--primary" hidden :hidden="false" @click="window.print()">Распечатать</button>
       {% if user.role.value == "registrar" %}<a class="btn" href="/cabinet/athletes/{{ athlete.id }}">Карточка спортсмена</a>{% endif %}
@@ -84,5 +85,6 @@
         <span>Расшифровка подписи</span>
       </div>
     </article>
+    </div>
   </div>
 {% endblock %}

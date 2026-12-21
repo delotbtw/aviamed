@@ -18,7 +18,7 @@ from app.web import schedule_messages as texts
 from app.web.deps import require_page_roles
 from app.web.forms import echo, form_payload, redirect, reload_actor, render
 from app.web.nav import LAB_PATH, PAGE_ACTIONS
-from app.web.patient_pages import indicator_errors, read_indicators
+from app.web.patient_pages import form_indicator_errors, indicator_errors, read_indicators
 from app.web.schedule_view import parse_id
 
 router = APIRouter(include_in_schema=False)
@@ -91,7 +91,8 @@ async def _submit(
             await service.confirm(LabConfirmIn.model_validate({**data, "athlete_id": athlete_id}), user, ip)
             return redirect(request, f"{LAB_PATH}?saved=1")  # the saved values are not shown again
     except ValidationError as exc:
-        errors = messages.validation_errors(exc)
+        fields = [f for t in await service.exam_types(user) if t.id == exam_type_id for f in t.fields]
+        errors = form_indicator_errors(fields, data["indicators"]) | messages.validation_errors(exc)
     except InvalidIndicators as exc:
         fields = [f for t in await service.exam_types(user) if t.id == exam_type_id for f in t.fields]
         errors = indicator_errors(exc, fields)

@@ -4,14 +4,17 @@
   {% for item in days %}
     <form method="post" action="/cabinet/route/{{ times_step }}/book" hx-post="/cabinet/route/{{ times_step }}/book"
           hx-target="#times-{{ times_step }}" hx-swap="outerHTML" hx-disabled-elt="#times-{{ times_step }} button">
+      <details class="day"{% if loop.first %} open{% endif %}>
+      <summary>{{ item.day }}</summary>
       <fieldset>
-        <legend>{{ item.day }}</legend>
+        <legend class="visually-hidden">{{ item.day }}</legend>
         <div class="times">
           {% for time in item.times %}
             <button type="submit" class="btn btn--sm" name="start_at" value="{{ time.value }}" aria-label="Записаться: {{ item.day }} {{ time.label }}">{{ time.label }}</button>
           {% endfor %}
         </div>
       </fieldset>
+      </details>
     </form>
   {% else %}
     <p class="empty">Свободного времени нет.</p>

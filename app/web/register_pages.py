@@ -160,6 +160,12 @@ async def register_submit(
         errors = messages.validation_errors(exc)
         if messages.GENERAL in errors:  # the only check of the whole model is the password policy
             errors["password"] = errors.pop(messages.GENERAL)
+        # the model reports these only after every field is valid: show them together with the rest
+        if external is None and "password" not in errors:
+            if problem := messages.password_problem(typed.get("password", ""), typed.get("email", "")):
+                errors["password"] = problem
+        if typed.get("consent") != "on":
+            errors.setdefault("consent", messages.domain_message(DomainError(CONSENT_REQUIRED)))
     except DomainError as exc:
         code = http_status_for(exc)
         errors = {_ERROR_FIELDS.get(str(exc), messages.GENERAL): messages.domain_message(exc)}

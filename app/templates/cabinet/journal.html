@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_head, section_title, date_field, form_actions %}
+{% from "macros.html" import page_head, section_title, date_field, form_actions, person %}
 {% block title %}{{ section_title(user, path) }}, АвиаМед{% endblock %}
 {% block content %}
-  <div class="workspace workspace--wide stack">
+  <div class="workspace workspace--wide stack journal">
+    <p class="document__stamp only-print">Образец. Данные вымышленные</p>
     {{ page_head(section_title(user, path)) }}
     <section class="sheet" aria-label="Записи журнала">
       <form class="filters" method="get" action="{{ path }}">
@@ -14,7 +15,7 @@
       </form>
       <p><button type="button" class="btn" hidden :hidden="false" @click="window.print()">Распечатать</button></p>
       {% if rows %}
-        <table class="ledger ledger--data">
+        <table class="ledger ledger--data ledger--journal">
           <caption class="visually-hidden">{{ section_title(user, path) }}</caption>
           <thead>
             <tr>
@@ -28,7 +29,7 @@
               <th scope="col">ФИО врача</th>
               <th scope="col">Категория</th>
               {% if with_note %}<th scope="col">Примечание</th>{% endif %}
-              <th scope="col">Подпись</th>
+              <th scope="col" class="only-print">Подпись</th>
             </tr>
           </thead>
           <tbody>
@@ -37,14 +38,14 @@
                 <td data-label="№ п/п">{{ row.ordinal }}</td>
                 <td data-label="Учётный номер" class="ledger__when">{{ row.number }}</td>
                 <td data-label="Дата осмотра">{{ row.exam_date|page_date }}</td>
-                <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.full_name }}</td>
+                <td data-label="ФИО" class="ledger__title ledger__title--who">{{ person(row.full_name) }}</td>
                 <td data-label="Дата рождения">{{ row.birth_date|page_date }}</td>
                 <td data-label="Группа здоровья">{{ row.health_group or "" }}</td>
                 <td data-label="Медицинская группа">{{ row.physical_group or "" }}</td>
-                <td data-label="ФИО врача">{{ row.doctor_name }}</td>
+                <td data-label="ФИО врача">{{ person(row.doctor_name) }}</td>
                 <td data-label="Категория">{{ category_labels[row.category] }}</td>
                 {% if with_note %}<td data-label="Примечание">{{ row.note or "" }}</td>{% endif %}
-                <td data-label="Подпись"></td>
+                <td data-label="Подпись" class="only-print"></td>
               </tr>
             {% endfor %}
           </tbody>

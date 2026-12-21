@@ -3,14 +3,15 @@
 {% block title %}{{ card.athlete_name }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--form stack">
-    {{ page_head(card.athlete_name) }}
     {% set menu = nav_links(user)|map(attribute="href")|list %}
     {% if user.role.value == "athlete" %}
-      <p><a class="btn btn--quiet" href="/cabinet/route">К маршруту</a></p>
+      {{ page_head(card.athlete_name, "/cabinet/route", "К маршруту") }}
     {% elif "/cabinet/patients" in menu %}
-      <p><a class="btn btn--quiet" href="/cabinet/patients">К списку пациентов</a></p>
+      {{ page_head(card.athlete_name, "/cabinet/patients", "К списку пациентов") }}
     {% elif "/cabinet/athletes" in menu %}
-      <p><a class="btn btn--quiet" href="/cabinet/athletes/{{ card.athlete_id }}">К карточке спортсмена</a></p>
+      {{ page_head(card.athlete_name, "/cabinet/athletes/" ~ card.athlete_id, "К карточке спортсмена") }}
+    {% else %}
+      {{ page_head(card.athlete_name) }}
     {% endif %}
     {% include "partials/case_card.html" %}
   </div>

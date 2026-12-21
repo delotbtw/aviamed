@@ -4,8 +4,6 @@
 {% block content %}
   <div class="workspace workspace--form stack">
     {{ page_head(section_title(user, "/cabinet/lab")) }}
-    <section class="sheet" aria-label="Ввод анализов">
-      {% include "partials/lab_form.html" %}
-    </section>
+    {% include "partials/lab_form.html" %}
   </div>
 {% endblock %}

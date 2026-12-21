@@ -199,13 +199,16 @@ class SlotForm:
     doctor_id: int | None = None
 
 
+DATE_REQUIRED = "Обязательное поле"
+
+
 def parse_slot_form(payload: Mapping[str, str], calendar: LocalCalendar, *, admin: bool) -> SlotForm:
     """Date and times are Moscow wall-clock text; the result carries them as aware UTC moments."""
     values = dict(payload)
     errors: dict[str, str] = {}
     day, day_error = read_day(values.get("slot_date", ""))
     if day is None:
-        errors["slot_date"] = day_error or DATE_FORMAT_ERROR
+        errors["slot_date"] = (day_error or DATE_FORMAT_ERROR) if values.get("slot_date") else DATE_REQUIRED
     else:
         values["slot_date"] = page_date(day)
     times = {name: parse_page_time(values.get(name, "")) for name in ("start_time", "end_time")}
@@ -261,7 +264,7 @@ def parse_plan_form(payload: Mapping[str, str], weekdays: Iterable[str]) -> Plan
         errors["plan_doctor_id"] = texts.CHOOSE_DOCTOR
     day, day_error = read_day(payload.get("plan_date", ""))
     if day is None:
-        errors["plan_date"] = day_error or DATE_FORMAT_ERROR
+        errors["plan_date"] = (day_error or DATE_FORMAT_ERROR) if payload.get("plan_date") else DATE_REQUIRED
     else:
         values["plan_date"] = page_date(day)
     times: dict[str, time] = {}

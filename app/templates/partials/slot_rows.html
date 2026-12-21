@@ -3,7 +3,7 @@
 {% for slot in slots %}
   {% set day = slot.start_at|local_date %}
   {% set before = loop.previtem.start_at|local_date if not loop.first else shown_day|default(none) %}
-  {% if before != day %}{{ day_row(day, 5 if bookable else 4) }}{% endif %}
+  {% if before != day %}{{ day_row(day, 5 if bookable else 4, open=(loop.first and offset == 0)) }}{% endif %}
   {{ slot_row(slot, bookable, focus=(loop.first and offset > 0)) }}
 {% endfor %}
 {% if more_url %}

@@ -4,7 +4,7 @@
   {% if approved %}{{ alert("success", "Спортсмен подтверждён.") }}{% endif %}
   {{ form_errors(errors) }}
   <dl class="facts" aria-label="Данные спортсмена">
-    <div><dt>Email</dt><dd>{{ athlete.email }}</dd></div>
+    <div class="facts__double"><dt>Email</dt><dd>{{ athlete.email }}</dd></div>
     <div><dt>Телефон</dt><dd>{{ athlete.phone or "" }}</dd></div>
     <div><dt>Дата рождения</dt><dd>{{ athlete.birth_date|page_date }}</dd></div>
     <div><dt>Пол</dt><dd>{{ "Мужской" if athlete.sex == "male" else "Женский" }}</dd></div>
@@ -46,7 +46,7 @@
   </section>
   {% endif %}
   {% if can_print %}
-  <p><a class="btn" href="/cabinet/print/application?athlete_id={{ athlete.id }}">Печать заявления</a></p>
+  <p><a class="btn" href="/cabinet/print/application?athlete_id={{ athlete.id }}">Анкета и согласие</a></p>
   {% endif %}
   {% if can_edit %}
   <form method="post" action="/cabinet/athletes/{{ athlete.id }}" hx-post="/cabinet/athletes/{{ athlete.id }}" hx-target="#athlete-card" hx-swap="outerHTML">

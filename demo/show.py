@@ -342,7 +342,7 @@ class Show:
         step = self.page.locator("li.step").filter(has=self.page.get_by_role("heading", name=STEP, exact=True))
         await self.caption("athlete", "Выбирает обследование и время — врача подбирает система")
         await self.click(step.get_by_role("link", name=f"Выбрать время: {STEP}"))
-        times = step.locator("button[name=start_at]")
+        times = step.locator("button[name=start_at]:visible")
         await expect(times.first).to_be_visible()
         await self.caption("athlete", "Записывается на приём", 0)
         await self.look()

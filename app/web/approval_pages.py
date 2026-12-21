@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response, status
 from starlette.exceptions import HTTPException
 
+from app.certificates.service import CHOOSE_STEPS, COMMENT_REQUIRED
 from app.composition import CaseServiceDep, CertificateServiceDep
 from app.core.deps import ClientIp, UnitOfWorkDep, UserRepoDep
 from app.core.errors import http_status_for
-from app.core.exceptions import DomainError, NotFound
+from app.core.exceptions import DomainError, InvalidInput, NotFound
 from app.core.rbac import Action, roles_for
 from app.models.enums import CaseStatus, CertificateStatus, ExamStatus
 from app.models.user import User
@@ -55,6 +56,7 @@ async def _approval_page(
     error: str | None = None,
     chosen: list[int] | None = None,
     comment: str = "",
+    errors: dict[str, str] | None = None,
     code: int = status.HTTP_200_OK,
 ) -> Response:
     try:
@@ -74,6 +76,7 @@ async def _approval_page(
         "error": error,
         "chosen": chosen or [],
         "comment": comment,
+        "errors": errors or {},
     }
     return render(request, "cabinet/approval.html", "cabinet/approval.html", context, code)
 
@@ -137,7 +140,11 @@ async def send_back(
         error, code = texts.action_message(exc, {}), http_status_for(exc)
         await uow.rollback()
         user = await reload_actor(users, actor_id)
-        return await _approval_page(
-            request, user, case_id, cases, service, ip, error=error, chosen=chosen, comment=comment, code=code
-        )
+        errors = {}
+        if not chosen:
+            errors["step"] = texts.action_message(InvalidInput(CHOOSE_STEPS), {})
+        if not comment.strip():
+            errors["comment"] = texts.action_message(InvalidInput(COMMENT_REQUIRED), {})
+        context = {"error": error, "chosen": chosen, "comment": comment, "errors": errors, "code": code}
+        return await _approval_page(request, user, case_id, cases, service, ip, **context)
     return redirect(request, f"{APPROVALS_PATH}?returned=1")

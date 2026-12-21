@@ -8,9 +8,9 @@
       <fieldset>
         <legend>Данные из ЛК МАИ</legend>
         <dl class="facts">
-          <div><dt>ФИО</dt><dd>{{ external.last_name }} {{ external.first_name }} {{ external.middle_name or "" }}</dd></div>
+          <div class="facts__double"><dt>ФИО</dt><dd>{{ external.last_name }} {{ external.first_name }} {{ external.middle_name or "" }}</dd></div>
           <div><dt>Дата рождения</dt><dd>{{ external.birth_date|page_date }}</dd></div>
-          <div><dt>Email</dt><dd>{{ external.email }}</dd></div>
+          <div class="facts__double"><dt>Email</dt><dd>{{ external.email }}</dd></div>
           <div><dt>Институт</dt><dd>{{ external.faculty or "" }}</dd></div>
           <div><dt>Курс</dt><dd>{{ external.course or "" }}</dd></div>
           <div><dt>Учебная группа</dt><dd>{{ external.study_group or "" }}</dd></div>

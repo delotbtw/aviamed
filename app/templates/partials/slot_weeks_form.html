@@ -6,7 +6,7 @@
   {{ form_errors(errors) }}
   <form id="slot-weeks-form" method="post" action="/cabinet/slots/weeks" hx-post="/cabinet/slots/weeks" hx-target="#slot-weeks-region" hx-swap="outerHTML">
     <fieldset{% if errors.weekdays %} aria-describedby="e-weekdays"{% endif %}>
-      <legend>Дни недели <span aria-hidden="true">*</span></legend>
+      <legend class="legend--label">Дни недели <span aria-hidden="true">*</span></legend>
       <div class="check-row">
         {% for number, label in weekday_options %}
           <label class="check"><input type="checkbox" name="weekdays" value="{{ number }}"{% if number in values.get("weekdays", []) %} checked{% endif %}{% if errors.weekdays %} aria-invalid="true"{% endif %}> {{ label }}</label>

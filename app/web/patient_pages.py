@@ -1,5 +1,6 @@
 """Pages "Мои пациенты": the doctor's queue and the result form of one appointment."""
 
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, status
@@ -12,7 +13,7 @@ from app.core.errors import http_status_for
 from app.core.exceptions import DomainError, NotFound
 from app.core.rbac import roles_for
 from app.examinations.schemas import ExamResultIn, FormField, StressTestIn
-from app.examinations.service import InvalidIndicators
+from app.examinations.service import InvalidIndicators, validate_indicators
 from app.models.enums import ExamStatus
 from app.models.user import User
 from app.web import messages
@@ -59,6 +60,22 @@ def indicator_errors(exc: InvalidIndicators, fields: list[FormField]) -> dict[st
         if field is not None and code == "out_of_range" and field.min is not None and field.max is not None:
             text = f"Допустимо от {field.min:g} до {field.max:g}"
         errors[INDICATOR_PREFIX + key if field is not None else messages.GENERAL] = text
+    return errors
+
+
+_PRESSURE = re.compile(r"\d{2,3}/\d{2,3}")
+
+
+def form_indicator_errors(fields: list[FormField], values: dict[str, str]) -> dict[str, str]:
+    """Every wrong indicator of the form at once, whatever else on it is wrong."""
+    errors: dict[str, str] = {}
+    try:
+        validate_indicators([field.model_dump() for field in fields], values)
+    except InvalidIndicators as exc:
+        errors = indicator_errors(exc, fields)
+    pressure = values.get("blood_pressure", "")
+    if pressure and not _PRESSURE.fullmatch(pressure):
+        errors[INDICATOR_PREFIX + "blood_pressure"] = PRESSURE_FORMAT
     return errors
 
 
@@ -133,6 +150,9 @@ async def submit_result(
     form = context["form"]
     errors: dict[str, str] = {}
     code = status.HTTP_422_UNPROCESSABLE_CONTENT
+    if not form.is_stress_test and "blood_pressure" in read_indicators(payload):
+        if not _PRESSURE.fullmatch(read_indicators(payload)["blood_pressure"]):
+            errors = form_indicator_errors(form.fields, read_indicators(payload))
     try:
         if form.is_stress_test:
             data = {**payload, "appointment_id": appointment_id}
@@ -141,9 +161,13 @@ async def submit_result(
         else:
             header = {name: payload.get(name) for name in ("status", "result", "findings") if name in payload}
             result = ExamResultIn(appointment_id=appointment_id, indicators=read_indicators(payload), **header)
-            await service.submit_result(result, user, ip)
+            if not errors:
+                await service.submit_result(result, user, ip)
     except ValidationError as exc:
-        errors = _stress_errors(exc) if form.is_stress_test else messages.validation_errors(exc)
+        if form.is_stress_test:
+            errors = _stress_errors(exc)
+        else:
+            errors = messages.validation_errors(exc) | form_indicator_errors(form.fields, read_indicators(payload))
     except InvalidIndicators as exc:
         errors = indicator_errors(exc, form.fields)
     except NotFound:
@@ -152,7 +176,8 @@ async def submit_result(
         code = http_status_for(exc)
         errors = {messages.GENERAL: texts.action_message(exc, {})}
     else:
-        return redirect(request, f"{PATIENTS_PATH}?saved=1")
+        if not errors:
+            return redirect(request, f"{PATIENTS_PATH}?saved=1")
     await uow.rollback()
     user = await reload_actor(users, actor_id)
     context = await _form_context(appointment_id, user, service)

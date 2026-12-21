@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_head, section_title, alert %}
+{% set decision_tags = {"admitted": " tag--ok", "admitted_restricted": " tag--extra", "not_admitted": " tag--no"} %}
 {% block title %}{{ section_title(user, "/cabinet/admissions") }}, АвиаМед{% endblock %}
 {% block content %}
   <div class="workspace workspace--wide stack">
@@ -11,7 +12,7 @@
         {% if rows %}
           <table class="ledger ledger--data">
             <thead>
-              <tr><th scope="col">ФИО</th><th scope="col">Программа</th><th scope="col">Номер</th><th scope="col"><span class="visually-hidden">Действие</span></th></tr>
+              <tr><th scope="col">ФИО</th><th scope="col">Программа</th><th scope="col">Номер</th>{% if loop.index == 2 %}<th scope="col">Решение</th>{% endif %}<th scope="col"><span class="visually-hidden">Действие</span></th></tr>
             </thead>
             <tbody>
               {% for row in rows %}
@@ -19,6 +20,7 @@
                   <td data-label="ФИО" class="ledger__title ledger__title--who">{{ row.athlete_name }}</td>
                   <td data-label="Программа">{{ row.program_name }}</td>
                   <td data-label="Номер">{{ row.number }}</td>
+                  {% if row.case_id in decisions %}<td data-label="Решение"><span class="tag{{ decision_tags[decisions[row.case_id].decision] }}">{{ decision_labels[decisions[row.case_id].decision] }}</span></td>{% endif %}
                   <td class="ledger__actions"><a class="btn btn--sm" href="/cabinet/admissions/{{ row.case_id }}" aria-label="Открыть: {{ row.athlete_name }}">Открыть</a></td>
                 </tr>
               {% endfor %}

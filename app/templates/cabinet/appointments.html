@@ -9,8 +9,10 @@
       <section class="sheet sheet--picker" aria-label="Спортсмен">
         {{ athlete_picker(values.get("athlete_id", ""), athlete_name, apply="#queue-filters") }}
       </section>
-      <section class="sheet" aria-label="Записи на день">
+      <section class="sheet" aria-label="Фильтры записей">
         {% include "partials/queue_filters.html" %}
+      </section>
+      <section class="sheet" aria-label="Записи на день">
         <div id="queue-results" class="results">
           {% include "partials/queue_results.html" %}
         </div>
@@ -25,7 +27,7 @@
       <section id="upcoming-appointments" class="sheet" aria-labelledby="upcoming-title">
         <h2 id="upcoming-title" class="sheet__title">Предстоящие</h2>
         {% if upcoming %}
-          {{ appointments_table(upcoming, false, "Предстоящие записи") }}
+          {{ appointments_table(upcoming, false, "Предстоящие записи", table_id="my-appointments") }}
         {% else %}
           <p class="empty">Предстоящих записей нет. <a href="/cabinet/route">Перейти к маршруту</a></p>
         {% endif %}
@@ -33,7 +35,7 @@
       <section id="appointment-history" class="sheet" aria-labelledby="history-title">
         <h2 id="history-title" class="sheet__title">История</h2>
         {% if history %}
-          {{ appointments_table(history, false, "История записей") }}
+          {{ appointments_table(history, false, "История записей", table_id="my-history") }}
         {% else %}
           <p class="empty">Прошедших записей нет.</p>
         {% endif %}

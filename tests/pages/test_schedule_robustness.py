@@ -79,7 +79,7 @@ async def test_filter_errors_do_not_say_there_are_no_slots(client, clock, regist
 
     html = (await client.get("/cabinet/schedule", params={"date_from": "31.02.2026"})).text
 
-    assert "Нет информации о доступных слотах" not in html
+    assert "Свободных слотов нет" not in html
 
 
 async def test_busy_row_lock_is_503_with_retry_after_and_a_message(

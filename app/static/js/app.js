@@ -174,3 +174,24 @@ document.addEventListener("alpine:init", function () {
     };
   });
 });
+
+// Long schedules are split by days: the heading of a day opens and closes its rows. The server marks the first
+// day as open; without script every row stays visible.
+function applyDays() {
+  document.querySelectorAll(".day-toggle").forEach(function (button) {
+    var open = button.getAttribute("aria-expanded") === "true";
+    var rows = Array.from(button.closest("table").querySelectorAll("tbody tr"));
+    for (var i = rows.indexOf(button.closest("tr")) + 1; i < rows.length; i++) {
+      if (rows[i].classList.contains("ledger__day") || rows[i].id === "load-more-row") break;
+      rows[i].hidden = !open;
+    }
+  });
+}
+applyDays();
+document.addEventListener("click", function (e) {
+  var button = e.target.closest(".day-toggle");
+  if (!button) return;
+  button.setAttribute("aria-expanded", button.getAttribute("aria-expanded") === "true" ? "false" : "true");
+  applyDays();
+});
+document.addEventListener("htmx:afterSettle", applyDays);

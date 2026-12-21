@@ -2,7 +2,8 @@
 <div id="lab-form">
   {% if saved %}{{ alert("success", "Анализы сохранены", id="lab-saved") }}{% endif %}
   {{ form_errors(errors) }}
-  <form id="lab-form-body" method="post" action="/cabinet/lab/match" hx-post="/cabinet/lab/match" hx-target="#lab-form" hx-swap="outerHTML">
+  <form id="lab-form-body" class="stack" method="post" action="/cabinet/lab/match" hx-post="/cabinet/lab/match" hx-target="#lab-form" hx-swap="outerHTML">
+    <section class="sheet" aria-label="Ввод анализов">
     <div class="form-grid">
       <div class="field field--wide">
         <label for="f-exam_type_id">Вид исследования <span aria-hidden="true">*</span></label>
@@ -35,7 +36,9 @@
       {% endif %}
     </div>
     {{ form_actions("Найти спортсмена") }}
+    </section>
     {% if candidates is not none %}
+    <section class="sheet picker-tile" aria-label="Найденные спортсмены">
       {% if candidates %}
         <table id="lab-candidates" class="ledger ledger--data">
           <caption class="visually-hidden">Спортсмены с этим шифром</caption>
@@ -51,7 +54,7 @@
               <tr>
                 <td data-label="Спортсмен" class="ledger__title">{{ c.athlete_name }}</td>
                 <td data-label="Дата рождения">{{ c.birth_date|page_date }}</td>
-                <td data-label="Действие">
+                <td class="ledger__actions">
                   <button type="submit" class="btn btn--primary btn-primary" name="athlete_id" value="{{ c.athlete_id }}" formaction="/cabinet/lab/confirm" hx-post="/cabinet/lab/confirm" hx-target="#lab-form" hx-swap="outerHTML" hx-disabled-elt="this">Сохранить анализы</button>
                 </td>
               </tr>
@@ -59,8 +62,9 @@
           </tbody>
         </table>
       {% else %}
-        <p class="empty">Спортсмена с таким шифром нет</p>
+        <p class="empty">Спортсмена с таким шифром, ждущего этот анализ, нет</p>
       {% endif %}
+    </section>
     {% endif %}
   </form>
 </div>

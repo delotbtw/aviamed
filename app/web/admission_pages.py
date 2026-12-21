@@ -51,7 +51,10 @@ async def admissions_page(
         ("Ждут решения", [r for r in rows if r.case_status is CaseStatus.AWAITING_CONCLUSION]),
         ("Решение принято", [r for r in rows if r.case_status is not CaseStatus.AWAITING_CONCLUSION]),
     ]
+    found = {row.case_id: await service.get(user, row.case_id) for row in sections[1][1]}
+    decisions = {case_id: conclusion for case_id, conclusion in found.items() if conclusion is not None}
     context = {"user": user, "sections": sections, "saved": saved}
+    context |= {"decisions": decisions, "decision_labels": DECISION_LABELS}
     return render(request, "cabinet/admissions.html", "cabinet/admissions.html", context)
 
 

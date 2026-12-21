@@ -7,7 +7,7 @@
         <th scope="col">Кто</th>
         <th scope="col">Действие</th>
         <th scope="col">Тип</th>
-        <th scope="col">Номер</th>
+        <th scope="col">Номер объекта</th>
       </tr>
     </thead>
     <tbody>
@@ -17,7 +17,7 @@
           <td data-label="Кто">{{ entry.user_name }}</td>
           <td data-label="Действие" class="ledger__title">{{ action_labels.get(entry.action, entry.action) }}</td>
           <td data-label="Тип">{{ entity_labels.get(entry.entity_type, entry.entity_type or "") }}</td>
-          <td data-label="Номер">{{ entry.entity_id if entry.entity_id is not none else "" }}</td>
+          <td data-label="Номер объекта">{{ entry.entity_id if entry.entity_id is not none else "" }}</td>
         </tr>
       {% endfor %}
     </tbody>
