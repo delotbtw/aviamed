@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 from PIL import ImageOps
-from playwright.async_api import Page, async_playwright, expect
+from playwright.async_api import Browser, Page, async_playwright, expect
 
 HERE = Path(__file__).resolve().parent
 SITE_URL = "https://aviamed.indiefuckers.tech"
@@ -39,8 +39,11 @@ EVENT = "Первенство МАИ по плаванию"
 DISCIPLINE = "Плавание, вольный стиль"
 BOOKING_HOURS = {1: (9, 12), 2: (14, 17)}  # laptops never compete for the same time
 
-# seconds of each scene, 65 in total
-BUDGET = {"athlete": 14, "doctor": 14, "director": 8, "sports": 17, "coach": 6, "database": 6}
+DURATION = 80.0  # seconds of the whole show, --duration changes it
+# relative length of each scene
+SHARES = {"athlete": 11.2, "doctor": 20.8, "director": 10.8, "sports": 25.4, "coach": 5.8, "database": 6}
+READ = 2.0  # time to take in a new screen or a result, grows with a longer show
+MOVE = 0.85  # the cursor glides for 0.8 s
 TITLES = {
     "athlete": ("1/6 · Спортсмен", "Видит свой маршрут: что пройдено и что осталось"),
     "doctor": ("2/6 · Врач", "Открывает приём и вносит результат в готовую форму"),
@@ -171,6 +174,8 @@ class Show:
         self.athlete = 0
         self.name = ""
         self.row_task: asyncio.Task | None = None
+        self.shown_at = 0.0
+        self.read = READ * max(1.0, args.duration / DURATION)
 
     # -------------------------------------------------- sessions
 
@@ -237,21 +242,39 @@ class Show:
     async def card(self, title: str = "", lines: list | None = None, **extra) -> None:
         await self.overlay(card={"title": title, "lines": lines or [], **extra})
 
-    async def caption(self, scene: str, text: str | None = None) -> None:
-        chip, default = TITLES[scene]
-        await self.overlay(chip=chip, text=text or default)
+    async def caption(self, scene: str, text: str, lead: float = 0.6) -> None:
+        """Changes the caption and leaves time to read it before anything moves."""
+        chip, _ = TITLES[scene]
+        await self.overlay(chip=chip, text=text)
+        await self.stage.sleep(lead)
 
-    async def show(self, locator, pause: float = 0.45) -> None:
+    async def look(self) -> None:
+        await self.stage.sleep(self.read)
+
+    async def scroll(self, locator, top: float, smooth: bool = True) -> None:
+        """Puts the top of the element at this share of the screen height."""
+        box = await locator.bounding_box()
+        height = await self.page.evaluate("innerHeight")
+        await self.page.evaluate(
+            "([top, behavior]) => window.scrollBy({ top, behavior })",
+            [box["y"] - height * top, "smooth" if smooth else "instant"],
+        )
+        await self.stage.sleep(0.6 if smooth else 0.1)
+
+    async def show(self, locator) -> None:
+        """Scrolls only when the element is off the screen or under the caption."""
         await expect(locator).to_be_visible()
-        await locator.evaluate("el => el.scrollIntoView({ behavior: 'smooth', block: 'center' })")
-        await self.stage.sleep(pause)
+        box = await locator.bounding_box()
+        height = await self.page.evaluate("innerHeight")
+        if box["y"] < height * 0.08 or box["y"] + box["height"] > height * 0.82:
+            await self.scroll(locator, 0.3)
 
     async def point(self, locator) -> None:
         await self.show(locator)
         box = await locator.bounding_box()
         x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
         await self.overlay(x=x, y=y)
-        await self.stage.sleep(0.45)
+        await self.stage.sleep(MOVE)
 
     async def click(self, locator) -> None:
         await self.point(locator)
@@ -259,30 +282,41 @@ class Show:
         await self.page.evaluate(
             "([x, y]) => window.demo.ring(x, y)", [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2]
         )
-        await self.stage.sleep(0.2)
+        await self.stage.sleep(0.25)
         await locator.click()
 
-    async def type(self, locator, text: str, seconds: float = 0.6) -> None:
+    async def type(self, locator, text: str, seconds: float = 0.5) -> None:
         await self.point(locator)
         for end in range(1, len(text) + 1):
             await locator.fill(text[:end])
             await self.stage.sleep(seconds / len(text))
 
+    async def paste(self, locator, text: str) -> None:
+        """Long texts appear at once: watching them being typed tells nothing."""
+        await self.point(locator)
+        await locator.fill(text)
+        await self.stage.sleep(0.3)
+
     async def choose(self, locator, value: str) -> None:
+        await expect(locator).to_be_visible()
+        if await locator.input_value() == value:
+            return
         await self.point(locator)
         await locator.select_option(value)
-        await self.stage.sleep(0.2)
+        await self.stage.sleep(0.3)
 
     async def open(self, scene: str, path: str) -> None:
         chip, text = TITLES[scene]
         await self.overlay(card={"title": chip.split("· ")[1], "lines": []}, chip=chip, text=text)
-        await self.stage.sleep(0.8)
+        await self.stage.sleep(0.7)
         await self.page.goto(path)
         await self.overlay(card=None, chip=chip, text=text)
+        await self.look()
 
     async def finish(self, scene: str) -> None:
         """Holds the last picture of the scene until its share of the time is over."""
-        deadline = sum(list(BUDGET.values())[: list(BUDGET).index(scene) + 1])
+        upto = list(SHARES).index(scene) + 1
+        deadline = self.args.duration * sum(list(SHARES.values())[:upto]) / sum(SHARES.values())
         await self.stage.sleep(max(0.0, deadline - self.stage.elapsed()))
 
     # -------------------------------------------------- scenes
@@ -291,23 +325,31 @@ class Show:
         await self.act_as("athlete")
         await self.page.goto("/cabinet/route")
         self.name = (await self.page.locator(".user-box__name").inner_text()).strip()
-        await self.overlay(card=None, paused=False, x=None, y=None)
-        await self.caption("athlete")
+        await self.whole_route()
+        chip, text = TITLES["athlete"]
+        await self.overlay(card=None, paused=False, x=None, y=None, hint=True, chip=chip, text=text)
+        self.shown_at = time.monotonic()
+
+    async def whole_route(self) -> None:
+        """All the steps have to fit above the caption."""
+        await self.scroll(self.page.get_by_text("Сокращённый маршрут", exact=True).first, 0.08, smooth=False)
 
     async def scene_athlete(self) -> None:
-        await self.page.goto("/cabinet/route")  # renews the session if the laptop has been waiting
-        await self.caption("athlete")
+        if time.monotonic() - self.shown_at > 300:
+            await self.page.goto("/cabinet/route")  # renews the session if the laptop has been waiting
+            await self.whole_route()
+        await self.look()
         step = self.page.locator("li.step").filter(has=self.page.get_by_role("heading", name=STEP, exact=True))
-        await self.show(step, 2.5)
         await self.caption("athlete", "Выбирает обследование и время — врача подбирает система")
         await self.click(step.get_by_role("link", name=f"Выбрать время: {STEP}"))
         times = step.locator("button[name=start_at]")
         await expect(times.first).to_be_visible()
-        await self.stage.sleep(1.8)
+        await self.caption("athlete", "Записывается на приём", 0)
+        await self.look()
         await self.click(await self.pick_time(times))
         await expect(self.page.get_by_text("Вы записаны").first).to_be_visible()
-        await self.show(step, 0.8)
-        await self.caption("athlete", "Записан на приём")
+        await self.show(step)
+        await self.look()
         await self.keep("athlete")
         await self.finish("athlete")
 
@@ -326,17 +368,23 @@ class Show:
         card_path = await row.get_by_role("link", name="Карточка").get_attribute("href")
         await self.click(row.get_by_role("link", name="Результат"))
         form = self.page.locator("#exam-form")
-        await self.type(form.locator("[name=ind_blood_pressure]"), "120/80", 0.5)
+        await expect(form).to_be_visible()
+        await self.scroll(form.locator("[name=ind_blood_pressure]"), 0.2, smooth=False)  # the whole form at once
+        await self.look()
+        await self.type(form.locator("[name=ind_blood_pressure]"), "120/80")
         await self.type(form.locator("[name=ind_heart_rate]"), "62", 0.2)
         await self.choose(form.locator("[name=status]"), "done")
         await self.choose(form.locator("[name=result]"), "normal")
-        await self.type(form.locator("[name=findings]"), "Ритм синусовый, жалоб нет.", 0.6)
+        await self.paste(form.locator("[name=findings]"), "Ритм синусовый, жалоб нет.")
+        await self.caption("doctor", "Сохраняет результат — шаг маршрута закрывается")
         await self.click(form.get_by_role("button", name="Сохранить"))
         await expect(self.page.get_by_text("Результат сохранён").first).to_be_visible()
         self.row_task = asyncio.create_task(self.database_row())
+        await self.look()
         await self.page.goto(card_path)
-        await self.caption("doctor", "Результат сохранён — шаг маршрута закрыт")
-        await self.show(self.page.get_by_text(STEP, exact=True).first)
+        await self.overlay(x=None, y=None)
+        await self.scroll(self.page.get_by_role("heading", name=STEP).first, 0.1, smooth=False)
+        await self.look()
         await self.keep("doctor")
         await self.finish("doctor")
 
@@ -347,10 +395,12 @@ class Show:
         row = section.locator("tbody tr").filter(has_text=self.name)
         await self.click(row.get_by_role("link"))
         approve = self.page.get_by_role("button", name="Согласовать", exact=True)
-        await self.stage.sleep(0.6)
+        await expect(approve).to_be_visible()
+        await self.caption("director", "Согласует — справка 086/у получает номер", 0)
+        await self.look()
         await self.click(approve)
         await expect(self.page.get_by_text("Справка согласована").first).to_be_visible()
-        await self.caption("director", "Справка 086/у согласована и получила номер")
+        await self.look()
         await self.keep("director")
         await self.finish("director")
 
@@ -359,19 +409,23 @@ class Show:
         await self.open("sports", "/cabinet/admissions")
         section = self.page.locator("section").filter(has=self.page.get_by_role("heading", name="Ждут решения"))
         await self.click(section.locator("tbody tr").filter(has_text=self.name).get_by_role("link"))
+        await expect(self.page.locator("[name=decision]")).to_be_visible()
         case_path = re.sub(r"^https?://[^/]+", "", self.page.url)
         case_id = case_path.rstrip("/").rsplit("/", 1)[1]
+        await self.look()
         await self.choose(self.page.locator("[name=decision]"), "admitted")
         until = date.today() + timedelta(days=364)
-        await self.type(self.page.locator("[name=valid_until]"), until.strftime("%d.%m.%Y"), 0.6)
+        await self.type(self.page.locator("[name=valid_until]"), until.strftime("%d.%m.%Y"))
         for name in ("admitted_training", "admitted_competitions"):
             await self.click(self.page.locator(f"[name={name}]"))
         for name, text in (("event_name", EVENT), ("sport_discipline", DISCIPLINE)):
-            await self.type(self.page.locator(f"[name={name}]"), text, 0.3)
+            await self.paste(self.page.locator(f"[name={name}]"), text)
         await self.click(self.page.get_by_role("button", name="Сохранить решение"))
         await expect(self.page.get_by_text("Решение сохранено").first).to_be_visible()
+        await self.look()
         await self.page.goto(case_path)
-        await self.caption("sports", "Заключение система собирает в PDF, подпись и печать — на бумаге")
+        await self.caption("sports", "Заключение система собирает в PDF, подпись и печать — на бумаге", 0)
+        await self.look()
         await self.click_pdf(case_id)
         await self.keep("sports")
         await self.finish("sports")
@@ -398,7 +452,7 @@ class Show:
         sheet.crop((left - 30, top - 30, right + 30, bottom + 30)).save(picture, format="PNG")
         image = "data:image/png;base64," + base64.b64encode(picture.getvalue()).decode()
         await self.overlay(card={"image": image})
-        await self.stage.sleep(2.5)
+        await self.stage.sleep(self.read * 1.75)
 
     async def scene_coach(self) -> None:
         await self.act_as("coach")
@@ -407,13 +461,14 @@ class Show:
         await expect(row.locator(".tag")).to_have_text("Допущен")
         await self.point(row.locator(".tag"))
         await row.evaluate("el => { el.style.outline = '4px solid #2458d6'; el.style.background = '#e3ecff' }")
+        await self.look()
         await self.keep("coach")
         await self.finish("coach")
 
     async def database_row(self) -> tuple[dict | None, str]:
         """The live row where this laptop can reach the database, otherwise the labelled snapshot."""
         mode = self.args.db
-        if mode in ("auto", "live") and sys.platform != "win32" and shutil.which("docker" if self.local else "ssh"):
+        if mode in ("auto", "live") and shutil.which("docker" if self.local else "ssh"):
             try:
                 email = athlete_email(self.args.laptop, self.athlete)
                 row = await asyncio.to_thread(read_row, email, None if self.local else self.args.ssh)
@@ -444,6 +499,7 @@ class Show:
         title = "Та же запись в базе данных" if live else "Так результат лежит в базе данных"
         lines = ["На сайте врач видит: «Норма», давление 120/80", source] if live else [source]
         await self.overlay(card={"title": title, "rows": rows, "lines": lines}, chip=chip, text=text)
+        await self.stage.sleep(self.read * 2.5)
         await self.finish("database")
 
     @property
@@ -452,7 +508,8 @@ class Show:
 
     async def play(self) -> None:
         self.stage.start()
-        for scene in BUDGET:
+        await self.overlay(hint=False)
+        for scene in SHARES:
             began = self.stage.elapsed()
             await getattr(self, f"scene_{scene}")()
             print(f"  {TITLES[scene][0]}: готово за {self.stage.elapsed() - began:.1f} с")
@@ -469,7 +526,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--ssh", default=SSH_HOST, help="сервер для живой строки базы при показе через сайт")
     parser.add_argument("--check", action="store_true", help="прогон без окна: проверяет каждый шаг и выходит")
     parser.add_argument("--record", type=Path, help="записать видео 1920x1080 в этот файл .mp4")
-    parser.add_argument("--snapshot", action="store_true", help="снять строку локальной базы для Windows")
+    parser.add_argument("--snapshot", action="store_true", help="снять строку локальной базы для второго ноутбука")
+    parser.add_argument("--duration", type=float, default=DURATION, help="длительность показа в секундах")
+    parser.add_argument("--size", default="1920x1080", help="размер экрана для --check и --record")
     args = parser.parse_args()
     if args.local:
         args.url = LOCAL_URL
@@ -498,6 +557,21 @@ async def full_screen(page: Page) -> None:
     await asyncio.sleep(1.5)  # macOS animates the transition
 
 
+async def focus_window(browser: Browser, page: Page) -> None:
+    """Space has to work at once, even if the terminal was clicked while the show was being prepared."""
+    await page.bring_to_front()
+    if sys.platform != "darwin":
+        return
+    session = await browser.new_browser_cdp_session()
+    info = await session.send("SystemInfo.getProcessInfo")
+    pid = next(item["id"] for item in info["processInfo"] if item["type"] == "browser")
+    script = (
+        'ObjC.import("AppKit"); '
+        f"$.NSRunningApplication.runningApplicationWithProcessIdentifier({pid}).activateWithOptions(3)"
+    )
+    subprocess.run(["osascript", "-l", "JavaScript", "-e", script], capture_output=True, timeout=10, check=False)
+
+
 async def run(args: argparse.Namespace, password: str) -> None:
     hidden = args.check or args.record is not None
     videos = args.record.resolve().parent / ".recording" if args.record else None
@@ -505,7 +579,8 @@ async def run(args: argparse.Namespace, password: str) -> None:
         browser = await playwright.chromium.launch(
             headless=hidden, args=[] if hidden else ["--kiosk"], ignore_default_args=["--enable-automation"]
         )
-        size = {"width": 1920, "height": 1080}
+        width, height = map(int, args.size.split("x"))
+        size = {"width": width, "height": height}
         options = {"viewport": size} if hidden else {"no_viewport": True}
         if videos:
             options |= {"record_video_dir": videos, "record_video_size": size}
@@ -532,6 +607,7 @@ async def run(args: argparse.Namespace, password: str) -> None:
                 if hidden:
                     stage.started.set()
                 else:
+                    await focus_window(browser, page)
                     print("Первая сцена на экране. Пробел или кликер — старт, Esc — закрыть.")
                 await stage.started.wait()
                 if stage.closed.is_set():
