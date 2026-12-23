@@ -25,8 +25,8 @@ TABLES = (
 MSK = "Europe/Moscow"
 MSK_DAY = f"(s.start_at AT TIME ZONE '{MSK}')::date"
 TODAY = f"(now() AT TIME ZONE '{MSK}')::date"
-ATHLETES = 32  # 12 story athletes and 20 of the show pool
-ALL_USERS = 51
+ATHLETES = 41  # 21 story athletes and 20 of the show pool
+ALL_USERS = 60
 
 
 async def counts(sql) -> dict[str, int]:
@@ -69,11 +69,11 @@ async def test_D1_athletes_have_profile_coach_sport_and_consent(seeded, sql):
     teams: dict[str, set[str]] = {}
     for a in athletes:
         teams.setdefault(a["coach"], set()).add(a["email"])
-    story = ["demo-athlete@example.com"] + [f"demo-athlete-{n}@example.com" for n in range(2, 13)]
+    story = ["demo-athlete@example.com"] + [f"demo-athlete-{n}@example.com" for n in range(2, 22)]
     assert teams == {
-        "demo-coach@example.com": set(story[:8]),
-        "demo-coach-2@example.com": set(story[8:10]),
-        "demo-coach-3@example.com": set(story[10:]),
+        "demo-coach@example.com": set(story[:8] + story[12:14]),
+        "demo-coach-2@example.com": set(story[8:10] + story[14:17] + story[20:]),
+        "demo-coach-3@example.com": set(story[10:12] + story[17:20]),
         "demo-show-coach-1@example.com": {f"demo-show-1-{n:02d}@example.com" for n in range(1, 11)},
         "demo-show-coach-2@example.com": {f"demo-show-2-{n:02d}@example.com" for n in range(1, 11)},
     }
@@ -95,7 +95,7 @@ async def test_D1_reference_data_is_seeded(seeded, sql):
 async def test_D1_emails_follow_the_naming_scheme(seeded, sql):
     rows = await sql("SELECT email, role FROM users")
     emails = {r["email"] for r in rows}
-    for role, n in (("admin", 1), ("registrar", 2), ("coach", 3), ("athlete", 12)):
+    for role, n in (("admin", 1), ("registrar", 2), ("coach", 3), ("athlete", 21)):
         expected = {f"demo-{role}@example.com"} | {f"demo-{role}-{i}@example.com" for i in range(2, n + 1)}
         assert expected <= emails, role
     assert {f"demo-doctor-{i}@example.com" for i in range(2, 11)} <= emails
@@ -331,7 +331,7 @@ async def test_D5_cli_output_lists_first_three_athletes_only(db_engine, clean_db
     for n in (2, 3):
         assert f"demo-athlete-{n}@example.com" in result.stdout
     assert "demo-athlete-4@example.com" not in result.stdout
-    assert "ещё 9" in result.stdout
+    assert "ещё 18" in result.stdout
     assert "demo-show-L-NN@example.com" in result.stdout
     assert "demo-show-1-01@example.com" not in result.stdout
 

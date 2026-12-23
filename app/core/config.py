@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     fingerprint_key: SecretStr = SecretStr("")
 
     mai_login: Literal["off", "demo"] = "off"
+    # Passwordless view-only entry from the landing page into the demo accounts.
+    guest_view: Literal["off", "demo"] = "off"
 
     # Examination route opened for a new case: the short one or the full one.
     route_program: Literal["short", "umo"] = "short"

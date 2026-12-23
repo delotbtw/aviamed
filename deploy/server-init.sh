@@ -31,6 +31,7 @@ elif grep -q '^POSTGRES_PASSWORD=change-me' .env; then
 fi
 set_var DEBUG false
 set_var MAI_LOGIN demo
+set_var GUEST_VIEW demo
 set_var DOMAIN "$domain"
 set_var COMPOSE_FILE docker-compose.yml:docker-compose.server.yml
 

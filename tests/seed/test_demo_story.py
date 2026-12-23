@@ -79,7 +79,7 @@ async def test_story_athletes_are_in_their_states(seeded, sql):
     found = await cases(sql)
     state = {
         n: (found[story(n)]["status"], found[story(n)]["certificate"], found[story(n)]["decision"])
-        for n in range(1, 13)
+        for n in range(1, 22)
     }
     assert state == {
         1: ("in_progress", None, None),
@@ -94,6 +94,10 @@ async def test_story_athletes_are_in_their_states(seeded, sql):
         10: ("in_progress", None, None),
         11: ("awaiting_approval", "awaiting", None),
         12: ("completed", "approved", "admitted"),
+        13: ("completed", "approved", "not_admitted"),
+        14: ("awaiting_conclusion", "approved", None),
+        **{n: ("in_progress", None, None) for n in range(15, 20)},
+        **{n: ("registered", None, None) for n in range(20, 22)},
     }
     left = await steps(sql, story(1))
     assert [code for code, status in left.items() if status == "pending"] == ["cardiologist"]
@@ -103,7 +107,30 @@ async def test_story_athletes_are_in_their_states(seeded, sql):
     assert found[story(10)]["program"] == "umo"
     assert await booked_steps(sql, story(10))
     for journal in ("certificate_journal", "admission_journal"):
-        assert len(await sql(f"SELECT 1 FROM {journal}")) == 5  # noqa: S608
+        assert len(await sql(f"SELECT 1 FROM {journal}")) == 6  # noqa: S608
+
+
+async def test_the_day_reads_right_at_twenty_five_past_noon(seeded, sql):
+    today = (
+        "SELECT to_char(s.start_at AT TIME ZONE 'Europe/Moscow', 'HH24:MI') AS at, a.status, u.email AS athlete "
+        "FROM appointments a JOIN slots s ON s.id = a.slot_id JOIN users d ON d.id = s.doctor_id "
+        "JOIN users u ON u.id = a.athlete_id WHERE a.status <> 'cancelled' AND "
+        "(s.start_at AT TIME ZONE 'Europe/Moscow')::date = (now() AT TIME ZONE 'Europe/Moscow')::date"
+    )
+    doctor = await sql(today + " AND d.email = 'demo-doctor-2@example.com' ORDER BY s.start_at")
+    assert [(r["at"], r["status"]) for r in doctor] == [
+        ("09:00", "done"),
+        ("09:30", "done"),
+        ("10:00", "done"),
+        ("12:00", "arrived"),
+        ("12:30", "arrived"),
+        ("13:00", "booked"),
+        ("13:30", "booked"),
+        ("14:00", "booked"),
+    ]
+    later = await sql(today + " AND u.email = 'demo-athlete-6@example.com'")
+    assert [(r["at"], r["status"]) for r in later] == [("14:30", "booked")]
+    assert not [r for r in await sql(today) if r["at"] < "12:00" and r["status"] == "booked"]
 
 
 async def test_every_doctor_has_appointments_today_or_tomorrow(seeded, sql):
@@ -352,7 +379,7 @@ async def test_reset_fills_an_empty_database(db_engine, clean_db, sql, cli):
     result = await cli("seed-demo", "--force", "--reset")
 
     assert result.returncode == 0, result.stderr
-    assert len(await sql("SELECT 1 FROM athlete_profiles")) == 32
+    assert len(await sql("SELECT 1 FROM athlete_profiles")) == 41
 
 
 async def test_reset_keeps_the_guards_and_erases_nothing_on_refusal(seeded, sql, cli):

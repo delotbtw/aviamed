@@ -44,9 +44,12 @@ class AdminAuth(AuthenticationBackend):
         if not token:
             return False
         try:
-            user_id = self.access_tokens.parse(token).user_id
+            claims = self.access_tokens.parse(token)
         except AuthenticationFailed:
             return False
+        if claims.view_only:
+            return False
+        user_id = claims.user_id
         async with self.sessions() as session:  # the token may outlive a deactivation or a role change
             user = await UserRepository(session).get(user_id)
         return user is not None and user.is_active and user.role == Role.ADMIN

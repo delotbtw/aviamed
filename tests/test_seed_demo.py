@@ -41,7 +41,7 @@ async def test_seed_creates_reference_data_and_one_user_per_role(db_engine, clea
     athlete_id = users[DEMO_EMAILS[Role.ATHLETE]]["id"]
     [athlete] = await sql("SELECT * FROM athlete_profiles WHERE user_id = :i", i=athlete_id)
     assert athlete["coach_id"] in {u["id"] for u in users.values() if u["role"] == Role.COACH.value}
-    assert await count(sql, "consents") == 32
+    assert await count(sql, "consents") == 41
 
 
 async def test_seed_is_idempotent_and_demo_users_can_log_in(client, sql):

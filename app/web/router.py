@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import ValidationError
 from starlette.exceptions import HTTPException
 
+from app.auth.guest import GUEST_ACCOUNTS
 from app.auth.schemas import ChangePasswordRequest, LoginRequest
 from app.composition import AthleteRegistrationDep, AuthServiceDep, UserServiceDep
 from app.core.deps import ClientIp, SettingsDep, UserAgent, UserRepoDep
@@ -35,10 +36,12 @@ from app.web.deps import (
     SpecialtyRepoDep,
     SportRepoDep,
     is_htmx,
+    is_view_only,
     load_page_user,
     require_page_roles,
 )
 from app.web.forms import echo, form_payload, login_context, redirect, reload_actor, render
+from app.web.guest_pages import router as guest_router
 from app.web.journal_pages import router as journal_router
 from app.web.lab_pages import router as lab_router
 from app.web.mai_pages import router as mai_router
@@ -60,6 +63,7 @@ router.include_router(register_router)
 router.include_router(athlete_router)
 router.include_router(team_router)
 router.include_router(mai_router)
+router.include_router(guest_router)
 router.include_router(route_router)
 router.include_router(patient_router)
 router.include_router(lab_router)
@@ -105,6 +109,8 @@ def register_web_handlers(app: FastAPI) -> None:
 @router.get("/")
 async def index(request: Request, user: OptionalPageUser, settings: SettingsDep):
     context = {"user": user, "role_labels": ROLE_LABELS, "mai_enabled": settings.mai_login != "off"}
+    guest = settings.guest_view != "off" and (user is None or is_view_only(request))
+    context["guest_roles"] = [r.value for r in GUEST_ACCOUNTS] if guest else []
     return templates.TemplateResponse(request, "index.html", context)
 
 
@@ -117,6 +123,8 @@ async def login_page(
     changed: bool = False,
     registered: bool = False,
 ):
+    if user is not None and is_view_only(request):
+        user = None  # a visitor may sign in with an account of their own
     if user is not None:
         return RedirectResponse(safe_next(next), status_code=status.HTTP_303_SEE_OTHER)
     notice = "Пароль изменён, войдите заново" if changed else None

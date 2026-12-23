@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.audit.service import AuditJournal, AuditService
+from app.auth.guest import GuestSignIn
 from app.auth.rate_limit import AttemptLimiter, IpLimiter, RedisAttemptLimiter, RedisIpLimiter
 from app.auth.service import AuthService
 from app.auth.tokens import TokenBlacklist, TokenService
@@ -104,6 +105,13 @@ def get_audit_journal(uow: UnitOfWorkDep, repo: AuditRepoDep) -> AuditJournal:
 
 
 AuditJournalDep = Annotated[AuditJournal, Depends(get_audit_journal)]
+
+
+def get_guest_sign_in(users: UserRepoDep, access_tokens: AccessTokensDep, journal: AuditJournalDep) -> GuestSignIn:
+    return GuestSignIn(users, access_tokens, journal)
+
+
+GuestSignInDep = Annotated[GuestSignIn, Depends(get_guest_sign_in)]
 
 
 def get_status_changer(session: SessionDep) -> StatusChanger:

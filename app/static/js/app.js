@@ -93,8 +93,22 @@ document.addEventListener("htmx:beforeSwap", function (e) {
   }
 });
 
+var VIEW_ONLY_TEXT = "Режим просмотра: изменения не сохраняются";
+
+// A view-only visit: an ordinary form is not sent at all, so what was typed stays. HTMX forms are sent, the server
+// refuses them with X-View-Only and nothing is swapped.
+document.addEventListener("submit", function (e) {
+  var form = e.target;
+  if (!document.body.hasAttribute("data-view-only") || form.method !== "post") return;
+  if (form.hasAttribute("data-view-allowed") || form.matches("[hx-post], [hx-put], [hx-patch], [hx-delete]")) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  showAlert(VIEW_ONLY_TEXT);
+}, true);
+
 document.addEventListener("htmx:responseError", function (e) {
   var status = e.detail.xhr.status;
+  if (e.detail.xhr.getResponseHeader("X-View-Only")) return showAlert(VIEW_ONLY_TEXT);
   if (e.detail.xhr.getResponseHeader("HX-Redirect")) return;
   showAlert(status >= 500 ? "Ошибка сервера. Повторите попытку позже." : "Запрос отклонён. Обновите страницу и повторите.");
 });

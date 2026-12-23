@@ -7,7 +7,20 @@
     <div class="container hero__grid">
       <div class="hero__text">
         <h1 id="hero-title">Осмотр и допуск спортсменов МАИ</h1>
-        {% if user %}
+        {% if guest_roles %}
+          <form class="guest" method="post" action="/guest" data-view-allowed aria-labelledby="guest-title">
+            <h2 id="guest-title" class="guest__title">Посмотреть систему</h2>
+            <div class="guest__roles">
+              {% for role in guest_roles %}
+                <button type="submit" class="btn btn--primary btn--lg" name="role" value="{{ role }}">{{ role_labels[role] }}</button>
+              {% endfor %}
+            </div>
+          </form>
+          <div class="hero__actions hero__actions--guest">
+            <a class="btn btn--lg" href="/login">Войти</a>
+            <a class="btn btn--lg" href="/register">Регистрация</a>
+          </div>
+        {% elif user %}
           <a class="btn btn--primary btn--lg" href="/cabinet">Открыть кабинет</a>
         {% else %}
           <div class="hero__actions">

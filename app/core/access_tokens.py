@@ -27,6 +27,7 @@ class JwtCodec:
 class AccessClaims:
     user_id: int
     role: str
+    view_only: bool = False
 
 
 class AccessTokenService:
@@ -37,10 +38,15 @@ class AccessTokenService:
         self.ttl = ttl
 
     def issue(self, user_id: int, role: str) -> str:
+        return self.codec.encode(self._payload(user_id, role, self.ttl))
+
+    def issue_view_only(self, user_id: int, role: str, ttl: timedelta) -> str:
+        """A token that may only read: unsafe methods are refused for it."""
+        return self.codec.encode({**self._payload(user_id, role, ttl), "view": True})
+
+    def _payload(self, user_id: int, role: str, ttl: timedelta) -> dict[str, Any]:
         now = datetime.now(UTC)
-        return self.codec.encode(
-            {"sub": str(user_id), "role": str(role), "type": self.TYPE, "iat": now, "exp": now + self.ttl}
-        )
+        return {"sub": str(user_id), "role": str(role), "type": self.TYPE, "iat": now, "exp": now + ttl}
 
     def parse(self, token: str) -> AccessClaims:
         """Raises AuthenticationFailed for anything that is not a valid access token."""
@@ -48,7 +54,11 @@ class AccessTokenService:
             payload = self.codec.decode(token)
             if payload.get("type") != self.TYPE:
                 raise ValueError("not an access token")
-            return AccessClaims(user_id=int(payload["sub"]), role=str(payload.get("role", "")))
+            return AccessClaims(
+                user_id=int(payload["sub"]),
+                role=str(payload.get("role", "")),
+                view_only=bool(payload.get("view", False)),
+            )
         except (jwt.PyJWTError, ValueError, TypeError):
             raise AuthenticationFailed("Not authenticated") from None
 

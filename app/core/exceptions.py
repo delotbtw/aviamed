@@ -32,6 +32,10 @@ class BadRequest(DomainError):
     default_message = "Bad request"
 
 
+class ViewOnly(PermissionDenied):
+    default_message = "Режим просмотра: изменения не сохраняются"
+
+
 class InvalidCredentials(AuthenticationFailed):
     """Deliberately generic: do not reveal whether the user exists."""
 

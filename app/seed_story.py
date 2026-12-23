@@ -1,6 +1,6 @@
 """Who the demo athletes are and what has happened to them. All people and medical values are fictional.
 
-Story athletes are numbered 1..12; days are offsets from today.
+Story athletes are numbered from 1; days are offsets from today.
 """
 
 from dataclasses import dataclass
@@ -109,8 +109,17 @@ _STORY = (
     ("Лазарев Тимофей Максимович", _M, 1),
     ("Панфилова Варвара Денисовна", _F, 2),
     ("Щербаков Глеб Юрьевич", _M, 2),
+    ("Медведев Артём Дмитриевич", _M, 0),
+    ("Кудрявцева Яна Олеговна", _F, 0),
+    ("Осипов Данила Сергеевич", _M, 1),
+    ("Белякова Ульяна Андреевна", _F, 1),
+    ("Горшков Марк Витальевич", _M, 1),
+    ("Нестерова Кира Павловна", _F, 2),
+    ("Фролов Ярослав Игоревич", _M, 2),
+    ("Авдеева Таисия Романовна", _F, 2),
+    ("Ситников Платон Евгеньевич", _M, 1),
 )
-_HEALTH_GROUPS = {3: 2, 5: 2, 8: 3, 9: 4}
+_HEALTH_GROUPS = {3: 2, 5: 2, 8: 3, 9: 4, 13: 4}
 
 _SHOW = (
     (
@@ -189,6 +198,11 @@ _STORY_DAYS = {
     1: (-5, _LATE),
     3: (-4, _EARLY),
     11: (-4, _LATE),
+    13: (-10, _EARLY),
+    14: (-10, _LATE),
+    # Waiting for the therapist at noon today: their cards already hold results of earlier visits.
+    18: (-3, {"ecg": "14:30", "lab_tests": "15:30"}),
+    19: (-3, {"ecg": "16:00", "lab_tests": "16:30"}),
 }
 _STEPS_LEFT = {1: ("cardiologist",)}
 # The same for every group of three athletes of the show pool, one group a day.
@@ -229,7 +243,7 @@ def past_visits() -> list[Visit]:
 
 # --------------------------------------------------------------------------- director and sports doctor
 
-APPROVED = (4, 6, 7, 8, 9, 12)
+APPROVED = (4, 6, 7, 8, 9, 12, 13, 14)
 SENT_BACK = 5
 SENT_BACK_STEPS = ("therapist", "ecg")
 RETURN_COMMENT = "Повторите ЭКГ и осмотр терапевта: жалобы на перебои в работе сердца после нагрузки."
@@ -259,6 +273,7 @@ ADMISSIONS = (
     ),
     Admission(9, Decision.NOT_ADMITTED, "бокс, весовая категория до 57 кг", days=None),
     Admission(12, Decision.ADMITTED, "волейбол"),
+    Admission(13, Decision.NOT_ADMITTED, "плавание, на спине, 100 м", days=None),
 )
 
 
@@ -274,16 +289,27 @@ class Upcoming:
     code: str | None = None  # route step; None is a consultation outside the route
     doctor: int = 0  # which doctor of the specialty
     arrived: bool = False
+    done: bool = False  # arrived and examined, the result of the route step is entered
 
 
 UPCOMING = (
+    # The demonstration day as it looks soon after noon. The therapist demo-doctor-2: the morning is done,
+    # two patients are waiting, three are booked for later.
+    Upcoming(15, 0, "09:00", "therapy", "therapist", done=True),
+    Upcoming(16, 0, "09:30", "therapy", "therapist", done=True),
+    Upcoming(17, 0, "10:00", "therapy", "therapist", done=True),
+    Upcoming(18, 0, "12:00", "therapy", "therapist", arrived=True),
+    Upcoming(19, 0, "12:30", "therapy", "therapist", arrived=True),
+    Upcoming(20, 0, "13:00", "therapy", "therapist"),
+    Upcoming(21, 0, "13:30", "therapy", "therapist"),
+    Upcoming(2, 0, "14:00", "therapy", "therapist"),
+    Upcoming(6, 0, "14:30", "traumatology"),
     Upcoming(10, 0, "09:00", "therapy", "therapist", doctor=1, arrived=True),
-    Upcoming(10, 0, "10:00", "ophthalmology", "ophthalmologist"),
-    Upcoming(10, 0, "11:00", "lab", "blood_clinical"),
-    Upcoming(10, 0, "12:00", "functional", "anthropometry", doctor=1),
-    Upcoming(6, 0, "10:00", "therapy", arrived=True),
-    Upcoming(8, 0, "11:00", "traumatology"),
-    Upcoming(7, 0, "11:30", "neurology"),
+    Upcoming(10, 0, "10:00", "ophthalmology", "ophthalmologist", arrived=True),
+    Upcoming(10, 0, "11:00", "lab", "blood_clinical", arrived=True),
+    Upcoming(10, 0, "12:00", "functional", "anthropometry", doctor=1, arrived=True),
+    Upcoming(8, 0, "11:00", "traumatology", arrived=True),
+    Upcoming(7, 0, "11:30", "neurology", arrived=True),
     Upcoming(10, 1, "09:00", "cardiology", "cardiologist"),
     Upcoming(10, 1, "10:00", "traumatology", "traumatologist"),
     Upcoming(10, 1, "11:00", "neurology", "neurologist"),
@@ -302,6 +328,7 @@ _NOTES = {
     (5, "ecg"): (ExamResult.DEVIATION, "Единичные экстрасистолы после нагрузки."),
     (8, "therapist"): (ExamResult.DEVIATION, "Перенапряжение поясничного отдела, ограничить осевую нагрузку."),
     (9, "cardiologist"): (ExamResult.CONTRAINDICATION, "Артериальная гипертензия, занятия спортом противопоказаны."),
+    (13, "cardiologist"): (ExamResult.CONTRAINDICATION, "Нарушение ритма сердца, занятия спортом противопоказаны."),
 }
 _FINDINGS = {
     "therapist": "Жалоб нет. Общее состояние удовлетворительное, дыхание везикулярное.",

@@ -235,6 +235,15 @@ legend + * { clear: both; }
 .hero h1 { max-width: 14ch; line-height: 1.05; }
 .hero .btn { margin-top: var(--space-xs); min-width: var(--tile-w); }
 .hero__actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 0 var(--space-sm); }
+.guest { display: grid; gap: var(--space-xs); width: 100%; max-width: 30rem; }
+.guest__title { font: var(--display-weight) var(--text-lg)/1.25 var(--font-display); letter-spacing: var(--tracking-display); }
+.guest__roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
+.hero .guest .btn { min-width: 0; margin-top: 0; padding-inline: var(--space-xs); }
+.hero__actions--guest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); width: 100%; max-width: 30rem; }
+.hero .hero__actions--guest .btn { min-width: 0; margin-top: 0; }
+.view-mark { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-sm); font-size: var(--text-sm); }
+.view-mark__label { padding: var(--space-3xs) var(--space-xs); border: var(--rule-hair) solid var(--color-accent-rule); border-radius: var(--radius-sm); background: var(--color-accent-soft); color: var(--color-accent-2); font-weight: 600; white-space: nowrap; }
+.view-mark a { display: inline-flex; align-items: center; min-height: var(--control-h-sm); white-space: nowrap; }
 
 .section { padding-block: var(--space-xl); }
 .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; gap: var(--space-xl) var(--gap-columns); }
@@ -248,6 +257,8 @@ legend + * { clear: both; }
 
 @media (max-width: 56rem) {
   .btn--menu { display: inline-flex; margin-inline-start: auto; }
+  .view-mark { order: 1; width: 100%; }
+  .btn--menu { margin-inline-start: auto; }
   .user-box { display: none; }
   .shell { display: block; }
   .drawer__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-sm); padding-bottom: var(--space-md); border-bottom: var(--rule-bar) solid var(--color-rule); }

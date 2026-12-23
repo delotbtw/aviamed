@@ -50,6 +50,15 @@ def set_auth_cookies(response: Response, pair: SessionTokens, settings: Settings
     )
 
 
+def set_view_cookie(response: Response, access_token: str, max_age: int, settings: Settings) -> None:
+    """Only an access token: a refresh cookie left from an earlier sign-in is removed, nothing can extend the visit."""
+    secure = not settings.debug
+    response.set_cookie(
+        "access_token", access_token, max_age=max_age, path="/", httponly=True, secure=secure, samesite="lax"
+    )
+    response.delete_cookie("refresh_token", path=AUTH_COOKIE_PATH, httponly=True, secure=secure, samesite="lax")
+
+
 def clear_auth_cookies(response: Response, settings: Settings | None = None) -> None:
     """Expire both cookies with the same attributes they were set with (a browser matches name+path)."""
     secure = not (settings or get_settings()).debug

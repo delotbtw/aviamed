@@ -10,8 +10,8 @@ from fastapi.responses import RedirectResponse
 from app.core.access_tokens import build_access_tokens
 from app.core.config import get_settings
 from app.core.db import get_database
-from app.core.deps import AccessTokensDep, SessionDep, UserRepoDep, get_current_user
-from app.core.exceptions import AuthenticationFailed
+from app.core.deps import AccessTokensDep, SessionDep, SettingsDep, UserRepoDep, get_current_user
+from app.core.exceptions import AuthenticationFailed, PermissionDenied
 from app.core.rbac import Role
 from app.core.templating import templates
 from app.models.enums import ApprovalStatus
@@ -53,9 +53,16 @@ def forbidden_response(request: Request, user: User) -> Response:
     return templates.TemplateResponse(request, "errors/forbidden.html", {"user": user}, status_code=403)
 
 
-async def get_optional_page_user(request: Request, users: UserRepoDep, access_tokens: AccessTokensDep) -> User | None:
+def is_view_only(request: Request) -> bool:
+    """Set by `get_current_user` for a signed-in visitor who may only read."""
+    return getattr(request.state, "view_only", False)
+
+
+async def get_optional_page_user(
+    request: Request, users: UserRepoDep, access_tokens: AccessTokensDep, settings: SettingsDep
+) -> User | None:
     try:
-        return await get_current_user(request, users, access_tokens, None)
+        return await get_current_user(request, users, access_tokens, None, settings)
     except AuthenticationFailed:
         return None
 
@@ -69,7 +76,13 @@ async def load_page_user(request: Request) -> User | None:
         return None
     database = request.app.dependency_overrides.get(get_database, get_database)()
     async with database.sessions() as session:
-        return await get_optional_page_user(request, UserRepository(session), build_access_tokens(get_settings()))
+        settings = get_settings()
+        try:
+            return await get_optional_page_user(
+                request, UserRepository(session), build_access_tokens(settings), settings
+            )
+        except PermissionDenied:
+            return None
 
 
 async def get_page_user(request: Request, user: OptionalPageUser) -> User:

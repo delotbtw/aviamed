@@ -15,6 +15,7 @@ from app.core.exceptions import (
     NotFound,
     PermissionDenied,
     RateLimited,
+    ViewOnly,
 )
 
 _STATUS_BY_ERROR: tuple[tuple[type[DomainError], int], ...] = (
@@ -44,6 +45,8 @@ async def _handle_domain_error(request: Request, exc: DomainError) -> JSONRespon
         headers = {"Retry-After": "1"}
     elif isinstance(exc, AuthenticationFailed):
         headers = {"WWW-Authenticate": "Bearer"}
+    elif isinstance(exc, ViewOnly):
+        headers = {"X-View-Only": "1"}  # the page script shows the reason and keeps the form
     return JSONResponse({"detail": str(exc)}, status_code=http_status_for(exc), headers=headers)
 
 

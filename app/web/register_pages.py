@@ -28,7 +28,14 @@ from app.users.registration import CONSENT_REQUIRED, CONSENT_TEXT_VERSION, REPRE
 from app.users.schemas import AthleteExternalRegistration, AthleteSelfRegistration
 from app.web import messages
 from app.web.dates import normalize_dates, page_date, show_dates
-from app.web.deps import ROLE_LABELS, OptionalPageUser, SportRepoDep, require_page_roles, require_same_origin
+from app.web.deps import (
+    ROLE_LABELS,
+    OptionalPageUser,
+    SportRepoDep,
+    is_view_only,
+    require_page_roles,
+    require_same_origin,
+)
 from app.web.forms import echo, form_payload, redirect, render
 from app.web.nav import APPLICATION_PATH
 from app.web.schedule_view import parse_id
@@ -92,7 +99,7 @@ async def register_page(
     user: OptionalPageUser,
     ticket: str = "",
 ):
-    if user is not None and not ticket:
+    if user is not None and not ticket and not is_view_only(request):
         return redirect(request, DEFAULT_NEXT)
     external, errors, code = await _read_ticket(mai, ticket) if ticket else (None, {}, status.HTTP_200_OK)
     mai_enabled = settings.mai_login != "off"

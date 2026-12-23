@@ -362,5 +362,15 @@ class DemoStory:
             await desk.attendance().mark_arrived(ids["appointment"], people.registrar)
 
         timeline.add(self.stage.moment(-2, "17:00") + timedelta(minutes=order), book)
-        if upcoming.arrived:
+        if upcoming.arrived or upcoming.done:
             timeline.add(start - timedelta(minutes=5), arrive)
+        if upcoming.done:
+            number = upcoming.number
+            record = next(a for a in story_athletes(self.stage.today) if a.email == athlete_email(number))
+            values = exam_values(upcoming.code, record, order, number)
+
+            async def examine(desk: DemoDesk) -> None:
+                data = ExamResultIn(appointment_id=ids["appointment"], **values)
+                await desk.examinations().submit_result(data, doctor)
+
+            timeline.add(start + timedelta(minutes=10), examine)

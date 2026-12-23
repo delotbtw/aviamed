@@ -15,7 +15,7 @@ from app.core.access_tokens import AccessTokenService, build_access_tokens
 from app.core.clock import Clock, get_clock
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
-from app.core.exceptions import AuthenticationFailed, PermissionDenied
+from app.core.exceptions import AuthenticationFailed, PermissionDenied, ViewOnly
 from app.core.local_time import LocalCalendar
 from app.core.rbac import Action, Role, roles_for
 from app.core.redis import get_redis
@@ -75,19 +75,30 @@ def get_access_tokens(settings: SettingsDep) -> AccessTokenService:
 AccessTokensDep = Annotated[AccessTokenService, Depends(get_access_tokens)]
 
 
+SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
 async def get_current_user(
     request: Request,
     users: UserRepoDep,
     access_tokens: AccessTokensDep,
     creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    settings: SettingsDep,
 ) -> User:
     """Access token from the Authorization header or the `access_token` cookie (Jinja pages)."""
     token = creds.credentials if creds else request.cookies.get("access_token")
     if not token:
         raise AuthenticationFailed("Not authenticated")
-    user = await users.get(access_tokens.parse(token).user_id)
+    claims = access_tokens.parse(token)
+    if claims.view_only and settings.guest_view == "off":
+        raise AuthenticationFailed("Not authenticated")
+    user = await users.get(claims.user_id)
     if user is None or not user.is_active:
         raise AuthenticationFailed("Not authenticated")
+    if claims.view_only:
+        request.state.view_only = True
+        if request.method not in SAFE_METHODS:
+            raise ViewOnly
     return user
 
 
