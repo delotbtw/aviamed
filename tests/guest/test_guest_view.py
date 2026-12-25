@@ -41,7 +41,8 @@ async def test_each_of_the_five_roles_enters_without_a_refresh_token(client, dem
         client.cookies.clear()
         client.cookies.set("refresh_token", "left-from-before", path="/auth")
         resp = await client.post("/guest", data={"role": role.value})
-        assert resp.status_code == 303 and resp.headers["location"] == "/cabinet", role
+        start = "/cabinet/patients" if role is Role.DOCTOR else "/cabinet"
+        assert resp.status_code == 303 and resp.headers["location"] == start, role
         cookies = set_cookie_headers(resp)
         assert "Max-Age=7200" in cookies["access_token"] and 'refresh_token=""' in cookies["refresh_token"]
         claims = build_access_tokens(get_settings()).parse(client.cookies.get("access_token"))
