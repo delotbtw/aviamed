@@ -1,0 +1,101 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests ${{ matrix.part }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: medcenter
+          POSTGRES_PASSWORD: medcenter
+          POSTGRES_DB: medcenter_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U medcenter -d medcenter_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - name: PDF libraries and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b fonts-dejavu-core
+      - run: uv sync --frozen
+      - name: Every fourth test file
+        run: |
+          find tests -name 'test_*.py' | sort | awk 'NR % 4 == ${{ matrix.part }} - 1' > files.txt
+          xargs uv run --frozen pytest -q < files.txt
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t aviamed .
+
+  deploy:
+    name: Deploy
+    needs: [lint, test, image]
+    # Switched on by the repository variable AUTO_DEPLOY=on
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.AUTO_DEPLOY == 'on'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://aviamed.indiefuckers.tech
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SERVER: 5.129.197.92
+      HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOZ6RTgTT2HywMR9uaiicJM1dqwuWgN7fn9XUrq8dNKc
+    steps:
+      - name: Update the server
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
+          echo "$SERVER $HOST_KEY" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "root@$SERVER" "$GITHUB_SHA"
+      - name: Check the site
+        run: curl -fsS --retry 10 --retry-delay 3 --retry-all-errors https://aviamed.indiefuckers.tech/health

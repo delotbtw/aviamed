@@ -1,5 +1,7 @@
 # АвиаМед
 
+[![CI/CD](https://github.com/delotbtw/aviamed/actions/workflows/ci.yml/badge.svg)](https://github.com/delotbtw/aviamed/actions/workflows/ci.yml)
+
 Веб-система для медосмотра студентов-спортсменов МАИ. Вместо бумажных бланков у спортсмена одна электронная карточка: в ней запись, маршрут осмотра и результаты.
 
 **Сайт:** <https://aviamed.indiefuckers.tech> (все данные вымышленные)
@@ -57,7 +59,7 @@ make seed CONFIRM=local  # добавить демо-данные
 
 ## Технологии
 
-Python 3.13, FastAPI, SQLAlchemy 2, PostgreSQL 17, Redis 7, Jinja2, HTMX, Alpine.js, nginx, Docker Compose.
+Python 3.13, FastAPI, SQLAlchemy 2, PostgreSQL 17, Redis 7, Jinja2, HTMX, Alpine.js, nginx, Docker Compose. Проверки и выкладка: GitHub Actions.
 
 ## Документация
 
