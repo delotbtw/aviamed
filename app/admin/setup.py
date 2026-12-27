@@ -32,7 +32,7 @@ class AdminAuth(AuthenticationBackend):
         self.sessions = sessions
 
     async def login(self, request: Request) -> bool:
-        # TODO: login form -> verify credentials -> put access token into the session/cookie.
+        # No separate form: administrators sign in on the site, authenticate() reads its access_token cookie.
         return False
 
     async def logout(self, request: Request) -> bool:
@@ -58,7 +58,7 @@ class AdminAuth(AuthenticationBackend):
 class UserAdmin(ModelView, model=User):
     column_list = [User.id, User.email, User.role, User.last_name, User.is_active]
     column_details_exclude_list = [User.password_hash, User.phone]
-    form_excluded_columns = [User.password_hash, User.phone]  # TODO: password change goes through the service
+    form_excluded_columns = [User.password_hash, User.phone]  # the password is changed in the cabinet
     can_delete = False  # users are deactivated, not deleted
 
 
@@ -143,5 +143,5 @@ def setup_admin(app: FastAPI, engine: AsyncEngine, secret_key: str, access_token
         AuditLogAdmin,
     ):
         admin.add_view(view)
-    # TODO: write admin actions to audit_log (on_model_change hooks).
+    # Edits made here are not written to audit_log yet: medical tables are read-only for that reason.
     return admin
