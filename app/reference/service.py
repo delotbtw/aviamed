@@ -10,7 +10,7 @@ from app.repositories.reference import (
 
 
 class ReferenceService:
-    """Read access is implemented; admin editing is a TODO (also available via SQLAdmin)."""
+    """Read access is implemented; editing is done in SQLAdmin."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.sports = SportRepository(session)
